@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -292,6 +293,27 @@ private fun AuthenticatedOrDemoShell(
     }
 }
 
+/**
+ * Pindah ke salah satu tab utama sambil menyimpan posisi tab lain.
+ *
+ * Beranda (layar awal) ditangani khusus: `popUpTo(HOME) { saveState = true }` menyimpan tumpukan tab
+ * yang ditinggalkan di bawah ID Beranda, sehingga `navigate(HOME) { restoreState = true }` justru
+ * memulihkan tab itu lagi dan Beranda tidak pernah tampil. Untuk Beranda cukup kembali ke awal tumpukan.
+ */
+private fun NavHostController.navigateToTab(route: String) {
+    if (route == Routes.HOME) {
+        if (!popBackStack(Routes.HOME, inclusive = false)) {
+            navigate(Routes.HOME) { launchSingleTop = true }
+        }
+        return
+    }
+    navigate(route) {
+        popUpTo(Routes.HOME) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
 @Composable
 private fun MainScaffoldWithNav(
     snapshot: GardenSnapshot,
@@ -381,13 +403,7 @@ private fun MainScaffoldWithNav(
                         mainTabs.forEach { tab ->
                             NavigationBarItem(
                                 selected = currentRoute == tab.route,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(Routes.HOME) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
+                                onClick = { navController.navigateToTab(tab.route) },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label) },
                                 modifier = Modifier.testTag(tab.testTag)
@@ -407,13 +423,7 @@ private fun MainScaffoldWithNav(
                         mainTabs.forEach { tab ->
                             NavigationRailItem(
                                 selected = currentRoute == tab.route,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(Routes.HOME) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
+                                onClick = { navController.navigateToTab(tab.route) },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label) },
                                 modifier = Modifier.testTag(tab.testTag)
