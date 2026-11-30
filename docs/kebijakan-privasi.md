@@ -1,8 +1,8 @@
-# Kebijakan Privasi Kenali Tanaman
+# Kebijakan Privasi Teman Kebun
 
 Berlaku sejak: [TANGGAL RILIS]
 
-Kebijakan ini menjelaskan data apa yang dikumpulkan aplikasi **Kenali Tanaman** (paket `id.kenalitanaman.app`),
+Kebijakan ini menjelaskan data apa yang dikumpulkan aplikasi **Teman Kebun** (paket `id.kenalitanaman.app`),
 untuk apa data itu dipakai, dan bagaimana Anda dapat menghapusnya. Aplikasi ini dikelola oleh
 **[NAMA PENGEMBANG]** ("kami"). Kebijakan ini disusun dengan memperhatikan Undang-Undang Nomor 27 Tahun 2022
 tentang Pelindungan Data Pribadi.
@@ -41,7 +41,7 @@ Data akun disimpan selama akun Anda aktif. Foto yang dikirim untuk dianalisis ti
 
 Anda dapat:
 - **Menghapus akun dan seluruh data** di aplikasi: **Profil → Hapus akun & semua data**. Penghapusan bersifat permanen.
-- **Meminta penghapusan tanpa aplikasi**: kirim email ke **[EMAIL DUKUNGAN]** dengan subjek "Hapus Akun Kenali Tanaman"
+- **Meminta penghapusan tanpa aplikasi**: kirim email ke **[EMAIL DUKUNGAN]** dengan subjek "Hapus Akun Teman Kebun"
   dari alamat email akun Google Anda. Kami memprosesnya paling lambat 14 hari kerja.
 - Meminta salinan atau perbaikan data Anda melalui email yang sama.
 

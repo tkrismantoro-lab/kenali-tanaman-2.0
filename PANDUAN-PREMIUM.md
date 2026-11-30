@@ -62,7 +62,7 @@ Setelah itu setiap push ke `main` juga menghasilkan file **AAB** di halaman Acti
 ## 3. Google Play Console
 
 1. Daftar di https://play.google.com/console (biaya sekali bayar US$25, verifikasi identitas).
-2. **Create app**: nama *Kenali Tanaman*, aplikasi, gratis (langganan dijual di dalam aplikasi).
+2. **Create app**: nama *Teman Kebun: Dokter Tanaman* (judul Play Store maks. 30 huruf), aplikasi, gratis (langganan dijual di dalam aplikasi).
 3. **Test and release → Testing → Internal testing → Create new release**, unggah file AAB dari
    langkah 1. Setujui **Play App Signing**. Tambahkan email Anda sebagai penguji.
 4. **Monetize with Play → Products → Subscriptions → Create subscription**:

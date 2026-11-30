@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Cloud Functions Kenali Tanaman.
+ * Cloud Functions Teman Kebun.
  *
  * verifyPlaySubscription: aplikasi mengirim token pembelian Google Play; fungsi ini menanyakan
  * statusnya langsung ke Google Play Developer API, lalu menulis hak akses premium ke

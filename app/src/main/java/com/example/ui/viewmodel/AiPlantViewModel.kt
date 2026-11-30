@@ -41,7 +41,7 @@ class AiPlantViewModel(
             ChatMessage(
                 id = "welcome",
                 isUser = false,
-                text = "Halo! Saya Asisten Kebun Kenali Tanaman. Pilih tanaman dari kebunmu atau tanyakan masalah penyiraman, pemupukan, dan perawatan harian. Catatan: chat ini panduan umum, bukan kepastian diagnosis penyakit.",
+                text = "Halo! Saya asisten AI Teman Kebun. Pilih tanaman dari kebunmu atau tanyakan masalah penyiraman, pemupukan, dan perawatan harian. Catatan: chat ini panduan umum, bukan kepastian diagnosis penyakit.",
                 timestampLabel = "Sekarang"
             )
         )

@@ -100,7 +100,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Eco,
-                        contentDescription = "Logo Kenali Tanaman",
+                        contentDescription = "Logo Teman Kebun",
                         tint = Color.White,
                         modifier = Modifier.size(56.dp)
                     )
@@ -108,7 +108,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Kenali Tanaman",
+                text = "Teman Kebun",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -164,7 +164,7 @@ fun AuthScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_garden),
-                        contentDescription = "Ilustrasi Kebun Rumah Kenali Tanaman",
+                        contentDescription = "Ilustrasi Kebun Rumah Teman Kebun",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()

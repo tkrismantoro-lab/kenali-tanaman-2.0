@@ -74,7 +74,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * Layar berlangganan Kenali Tanaman Premium.
+ * Layar berlangganan Teman Kebun Premium.
  * [reason] menjelaskan kenapa layar ini muncul (mis. jatah gratis habis), boleh null.
  */
 @Composable
@@ -109,7 +109,7 @@ fun PremiumPaywallScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
             }
-            Text("Kenali Tanaman Premium", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Teman Kebun Premium", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
         if (reason != null && !premium.isPremium) {

@@ -56,7 +56,7 @@ data class CreditPack(
 )
 
 /**
- * Google Play Billing untuk langganan Kenali Tanaman Premium dan paket kredit.
+ * Google Play Billing untuk langganan Teman Kebun Premium dan paket kredit.
  *
  * Alurnya: tampilkan paket ([loadPlans]) → [launchPurchase] → Google Play memanggil
  * [onPurchasesUpdated] → token dikirim ke Cloud Function `verifyPlaySubscription`, yang memeriksa

@@ -113,7 +113,7 @@ dependencies {
   implementation(libs.firebase.functions)
   // Statistik pemakaian (pengguna aktif, layar, sumber unduhan) di Firebase Console → Analytics.
   implementation(libs.firebase.analytics)
-  // Langganan Kenali Tanaman Premium (lihat data/billing).
+  // Langganan Teman Kebun Premium (lihat data/billing).
   implementation(libs.play.billing)
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)

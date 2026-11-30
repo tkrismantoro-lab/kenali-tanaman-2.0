@@ -2,7 +2,7 @@ package com.example.data.billing
 
 import java.security.MessageDigest
 
-/** Pengaturan langganan Kenali Tanaman Premium. Harus sama dengan yang dibuat di Play Console. */
+/** Pengaturan langganan Teman Kebun Premium. Harus sama dengan yang dibuat di Play Console. */
 object PremiumConfig {
     /** ID produk langganan di Play Console (Monetize → Subscriptions). */
     const val PRODUCT_ID = "premium"

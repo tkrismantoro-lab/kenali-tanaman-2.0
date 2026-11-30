@@ -1,6 +1,6 @@
 {
   "name": "kenali-tanaman-functions",
-  "description": "Pemeriksaan langganan Google Play untuk Kenali Tanaman",
+  "description": "Pemeriksaan langganan Google Play untuk Teman Kebun",
   "private": true,
   "main": "index.js",
   "engines": {
