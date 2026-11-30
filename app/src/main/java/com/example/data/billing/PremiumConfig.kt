@@ -11,12 +11,25 @@ object PremiumConfig {
     const val BASE_PLAN_MONTHLY = "bulanan"
     const val BASE_PLAN_YEARLY = "tahunan"
 
+    /**
+     * Paket kredit (produk sekali beli "consumable" di Play Console → In-app products) → jumlah kredit.
+     * 1 kredit = 1 analisis AI (identifikasi foto atau diagnosis Dokter Tanaman). Kredit tidak kedaluwarsa.
+     * Harus sama dengan CREDIT_PACKS di functions/entitlement.js.
+     */
+    val CREDIT_PACKS: Map<String, Int> = linkedMapOf(
+        "kredit_15" to 15,
+        "kredit_40" to 40,
+        "kredit_100" to 100,
+    )
+
     /** Batas identifikasi foto per hari untuk pengguna gratis. */
     const val FREE_IDENTIFICATIONS_PER_DAY = 3
 
     /** Wilayah Cloud Functions (sama dengan functions/index.js). */
     const val FUNCTIONS_REGION = "asia-southeast2"
     const val VERIFY_FUNCTION = "verifyPlaySubscription"
+    const val VERIFY_CREDIT_FUNCTION = "verifyCreditPurchase"
+    const val USE_CREDIT_FUNCTION = "useCredit"
 
     /** Halaman Google Play untuk mengelola / membatalkan langganan. */
     fun manageSubscriptionUrl(packageName: String) =

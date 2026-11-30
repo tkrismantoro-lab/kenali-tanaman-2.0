@@ -89,6 +89,7 @@ class AiPlantViewModel(
         }
     }
 
+    /** [onSuccess] dipanggil sekali bila diagnosis berhasil (mis. untuk memotong kredit). */
     fun runPlantDiagnosis(
         bitmap: Bitmap?,
         plantName: String,
@@ -97,7 +98,8 @@ class AiPlantViewModel(
         growthStage: GrowthStage,
         photoType: String,
         symptomNotes: String,
-        answers: Map<String, String>
+        answers: Map<String, String>,
+        onSuccess: () -> Unit = {}
     ) {
         _diagnosisBitmap.value = bitmap
         _diagnosisState.value = UiState.Loading
@@ -114,6 +116,7 @@ class AiPlantViewModel(
             )
                 .onSuccess { result ->
                     _diagnosisState.value = UiState.Success(result)
+                    onSuccess()
                 }
                 .onFailure { error ->
                     _diagnosisState.value = UiState.Error(

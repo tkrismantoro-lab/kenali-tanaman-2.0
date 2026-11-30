@@ -50,4 +50,29 @@ function evaluateSubscription(sub, productId, nowMs) {
   };
 }
 
-module.exports = { accountIdFor, tokenKey, evaluateSubscription, ENTITLED_STATES };
+/** Paket kredit (produk sekali beli, "consumable") -> jumlah kredit. Sama dengan PremiumConfig.CREDIT_PACKS di aplikasi. */
+const CREDIT_PACKS = {
+  kredit_15: 15,
+  kredit_40: 40,
+  kredit_100: 100,
+};
+
+/**
+ * Menerjemahkan jawaban purchases.products.get (ProductPurchase) menjadi jumlah kredit.
+ * purchaseState: 0 = dibayar, 1 = dibatalkan, 2 = tertunda.
+ */
+function evaluateCreditPurchase(purchase, productId) {
+  const perPack = CREDIT_PACKS[productId] || 0;
+  const quantity = Math.max(1, Number(purchase.quantity) || 1);
+  const paid = purchase.purchaseState === 0;
+  return {
+    paid,
+    pending: purchase.purchaseState === 2,
+    credits: paid ? perPack * quantity : 0,
+    consumed: purchase.consumptionState === 1,
+    obfuscatedAccountId: purchase.obfuscatedExternalAccountId || null,
+    testPurchase: purchase.purchaseType === 0,
+  };
+}
+
+module.exports = { accountIdFor, tokenKey, evaluateSubscription, evaluateCreditPurchase, CREDIT_PACKS, ENTITLED_STATES };

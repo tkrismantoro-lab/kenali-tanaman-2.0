@@ -336,20 +336,27 @@ private fun MainScaffoldWithNav(
     val freeRemaining by freeQuota.remaining.collectAsStateWithLifecycle()
     LaunchedEffect(currentUserId, isDemoMode) {
         // Sinkronkan langganan yang dibeli sebelumnya (mis. di HP lain atau sebelum install ulang).
-        if (!isDemoMode) BillingRepository.get(appContext).restorePurchases(currentUserId, announce = false)
+        if (!isDemoMode) billing.restorePurchases(currentUserId, announce = false)
     }
+    val billing = remember { BillingRepository.get(appContext) }
+    val scope = rememberCoroutineScope()
     val openPremium: (String?) -> Unit = { reason ->
         navController.navigate("premium" + (reason?.let { "?reason=${Uri.encode(it)}" } ?: ""))
     }
-    val premiumGate: @Composable (content: @Composable () -> Unit) -> Unit = { content ->
+    // allowCredits = true: fitur yang juga bisa dibuka dengan kredit (Dokter Tanaman).
+    val premiumGate: @Composable (allowCredits: Boolean, content: @Composable () -> Unit) -> Unit = { allowCredits, content ->
         when {
             premium.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            premium.isPremium -> content()
+            premium.isPremium || (allowCredits && premium.credits > 0) -> content()
             else -> PremiumPaywallScreen(
                 premium = premium,
                 currentUserId = currentUserId,
                 isDemoMode = isDemoMode,
-                reason = "Fitur ini khusus untuk pelanggan Premium.",
+                reason = if (allowCredits) {
+                    "Dokter Tanaman memakai 1 kredit per diagnosis, atau tanpa batas dengan Premium."
+                } else {
+                    "Fitur ini khusus untuk pelanggan Premium."
+                },
                 onSignInWithGoogle = onSwitchFromDemoToGoogle,
                 onBack = { navController.popBackStack() },
             )
@@ -490,13 +497,17 @@ private fun MainScaffoldWithNav(
                                 onBitmapSelected = { aiViewModel.setIdentificationBitmap(it) },
                                 onAnalyzeClick = { bmp ->
                                     freeQuota.refresh()
-                                    if (premium.isPremium || freeQuota.remaining.value > 0) {
-                                        // Jatah gratis hanya berkurang bila identifikasi berhasil.
-                                        aiViewModel.analyzePlantPhoto(bmp) { if (!premium.isPremium) freeQuota.consume() }
-                                    } else {
-                                        openPremium(
+                                    // Urutan pemakaian: Premium (tanpa batas) → jatah gratis harian → kredit.
+                                    // Jatah/kredit hanya berkurang bila identifikasi berhasil.
+                                    when {
+                                        premium.isPremium -> aiViewModel.analyzePlantPhoto(bmp)
+                                        freeQuota.remaining.value > 0 ->
+                                            aiViewModel.analyzePlantPhoto(bmp) { freeQuota.consume() }
+                                        premium.credits > 0 ->
+                                            aiViewModel.analyzePlantPhoto(bmp) { scope.launch { billing.useCredit() } }
+                                        else -> openPremium(
                                             "Jatah ${PremiumConfig.FREE_IDENTIFICATIONS_PER_DAY} identifikasi gratis hari ini sudah habis. " +
-                                                "Berlangganan Premium untuk identifikasi tanpa batas, atau coba lagi besok.",
+                                                "Berlangganan Premium untuk identifikasi tanpa batas, beli paket kredit, atau coba lagi besok.",
                                         )
                                     }
                                 },
@@ -706,7 +717,7 @@ private fun MainScaffoldWithNav(
                                 navArgument("sci") { type = NavType.StringType; nullable = true; defaultValue = null }
                             )
                         ) { entry ->
-                          premiumGate {
+                          premiumGate(true) {
                             PlantDoctorScreen(
                                 plants = snapshot.plants,
                                 initialPlantId = entry.arguments?.getString("plantId"),
@@ -717,7 +728,15 @@ private fun MainScaffoldWithNav(
                                 currentUserId = currentUserId,
                                 onBitmapSelected = { aiViewModel.setDiagnosisBitmap(it) },
                                 onRunDiagnosis = { bmp, pName, sName, method, stage, pType, notes, ans ->
-                                    aiViewModel.runPlantDiagnosis(bmp, pName, sName, method, stage, pType, notes, ans)
+                                    when {
+                                        premium.isPremium ->
+                                            aiViewModel.runPlantDiagnosis(bmp, pName, sName, method, stage, pType, notes, ans)
+                                        premium.credits > 0 ->
+                                            aiViewModel.runPlantDiagnosis(bmp, pName, sName, method, stage, pType, notes, ans) {
+                                                scope.launch { billing.useCredit() }
+                                            }
+                                        else -> openPremium("Kredit Anda habis. Beli paket kredit atau berlangganan Premium untuk memakai Dokter Tanaman.")
+                                    }
                                 },
                                 onSaveDiagnosis = { diag, createPlan, followUp ->
                                     gardenViewModel.saveDiagnosis(diag, createPlan, followUp)
@@ -766,7 +785,7 @@ private fun MainScaffoldWithNav(
                         }
 
                         composable(Routes.COMPARE_PHOTOS) {
-                          premiumGate {
+                          premiumGate(false) {
                             PhotoComparisonScreen(
                                 photos = snapshot.growthPhotos,
                                 compareState = compareState,
@@ -812,7 +831,7 @@ private fun MainScaffoldWithNav(
                                 navArgument("prompt") { type = NavType.StringType; nullable = true; defaultValue = null }
                             )
                         ) { entry ->
-                          premiumGate {
+                          premiumGate(false) {
                             AskPlantAiScreen(
                                 plants = snapshot.plants,
                                 messages = chatMessages,

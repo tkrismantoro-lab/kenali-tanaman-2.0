@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.billing.BillingRepository
+import com.example.data.billing.CreditPack
 import com.example.data.billing.PlanOption
 import com.example.data.billing.PremiumConfig
 import com.example.data.billing.PremiumStatus
@@ -87,6 +88,7 @@ fun PremiumPaywallScreen(
     val context = LocalContext.current
     val billing = remember { BillingRepository.get(context) }
     val plans by billing.plans.collectAsStateWithLifecycle()
+    val creditPacks by billing.creditPacks.collectAsStateWithLifecycle()
     val plansError by billing.plansError.collectAsStateWithLifecycle()
     val busy by billing.busy.collectAsStateWithLifecycle()
     var notice by remember { mutableStateOf<String?>(null) }
@@ -177,6 +179,31 @@ fun PremiumPaywallScreen(
             }
         }
 
+        if (creditPacks.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text("Atau beli paket kredit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "1 kredit = 1 identifikasi foto atau 1 diagnosis Dokter Tanaman. Kredit tidak kedaluwarsa. " +
+                    "Saldo Anda: ${premium.credits} kredit.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            creditPacks.forEach { pack ->
+                CreditPackRow(
+                    pack = pack,
+                    enabled = !busy,
+                    onBuy = {
+                        val activity = context.findActivity()
+                        if (activity == null) {
+                            notice = "Tidak bisa membuka pembayaran dari layar ini."
+                        } else {
+                            billing.launchCreditPurchase(activity, pack, currentUserId)
+                        }
+                    },
+                )
+            }
+        }
+
         if (busy) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -223,6 +250,23 @@ private fun PlanCard(plan: PlanOption, selected: Boolean, onSelect: () -> Unit) 
             plan.trialDays?.let {
                 Text("Gratis $it hari pertama", color = PrimaryGreen, style = MaterialTheme.typography.bodyMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun CreditPackRow(pack: CreditPack, enabled: Boolean, onBuy: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${pack.credits} kredit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(pack.price, style = MaterialTheme.typography.bodyMedium)
+            }
+            OutlinedButton(onClick = onBuy, enabled = enabled) { Text("Beli") }
         }
     }
 }
@@ -288,7 +332,9 @@ fun PremiumStatusBanner(
                 when {
                     premium.isPremium -> "Premium aktif"
                     freeRemaining != null ->
-                        "Sisa identifikasi gratis hari ini: $freeRemaining dari ${PremiumConfig.FREE_IDENTIFICATIONS_PER_DAY}"
+                        "Gratis hari ini: $freeRemaining dari ${PremiumConfig.FREE_IDENTIFICATIONS_PER_DAY}" +
+                            if (premium.credits > 0) " · Kredit: ${premium.credits}" else ""
+                    premium.credits > 0 -> "Saldo kredit: ${premium.credits}"
                     else -> "Coba Premium: semua fitur AI tanpa batas"
                 },
                 style = MaterialTheme.typography.bodyMedium,

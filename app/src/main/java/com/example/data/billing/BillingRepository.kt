@@ -8,6 +8,7 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.ConsumeParams
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -44,8 +45,18 @@ data class PlanOption(
     internal val productDetails: ProductDetails,
 )
 
+/** Satu paket kredit (produk sekali beli) di layar Premium. */
+data class CreditPack(
+    val productId: String,
+    val credits: Int,
+    /** Harga, mis. "Rp14.900". */
+    val price: String,
+    internal val productDetails: ProductDetails,
+    internal val offerToken: String?,
+)
+
 /**
- * Google Play Billing untuk langganan Kenali Tanaman Premium.
+ * Google Play Billing untuk langganan Kenali Tanaman Premium dan paket kredit.
  *
  * Alurnya: tampilkan paket ([loadPlans]) → [launchPurchase] → Google Play memanggil
  * [onPurchasesUpdated] → token dikirim ke Cloud Function `verifyPlaySubscription`, yang memeriksa
@@ -63,6 +74,9 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
 
     private val _plans = MutableStateFlow<List<PlanOption>>(emptyList())
     val plans: StateFlow<List<PlanOption>> = _plans.asStateFlow()
+
+    private val _creditPacks = MutableStateFlow<List<CreditPack>>(emptyList())
+    val creditPacks: StateFlow<List<CreditPack>> = _creditPacks.asStateFlow()
 
     private val _plansError = MutableStateFlow<String?>(null)
     val plansError: StateFlow<String?> = _plansError.asStateFlow()
@@ -129,6 +143,7 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
             }
             val options = details.flatMap { toPlanOptions(it) }
             _plans.value = options
+            _creditPacks.value = queryCreditPacks()
             if (options.isEmpty()) {
                 _plansError.value = "Paket langganan belum tersedia. Aplikasi harus dipasang dari Google Play " +
                     "(jalur pengujian) dan produk \"${PremiumConfig.PRODUCT_ID}\" sudah aktif di Play Console."
@@ -156,6 +171,66 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
         }
     }
 
+    private suspend fun queryCreditPacks(): List<CreditPack> {
+        val params = QueryProductDetailsParams.newBuilder()
+            .setProductList(
+                PremiumConfig.CREDIT_PACKS.keys.map { id ->
+                    QueryProductDetailsParams.Product.newBuilder()
+                        .setProductId(id)
+                        .setProductType(BillingClient.ProductType.INAPP)
+                        .build()
+                },
+            )
+            .build()
+        val details = suspendCancellableCoroutine<List<ProductDetails>> { cont ->
+            client.queryProductDetailsAsync(params) { result, queryResult ->
+                if (!cont.isActive) return@queryProductDetailsAsync
+                cont.resume(
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) queryResult.productDetailsList else emptyList(),
+                )
+            }
+        }
+        return details.mapNotNull { d ->
+            val credits = PremiumConfig.CREDIT_PACKS[d.getProductId()] ?: return@mapNotNull null
+            val offer = d.getOneTimePurchaseOfferDetailsList()?.firstOrNull()
+            val price = offer?.getFormattedPrice() ?: d.getOneTimePurchaseOfferDetails()?.getFormattedPrice()
+                ?: return@mapNotNull null
+            CreditPack(d.getProductId(), credits, price, d, offer?.getOfferToken()?.takeIf { it.isNotEmpty() })
+        }.sortedBy { it.credits }
+    }
+
+    /** Membuka layar pembayaran Google Play untuk paket kredit. */
+    fun launchCreditPurchase(activity: Activity, pack: CreditPack, userId: String) {
+        currentUserId = userId
+        val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(pack.productDetails)
+        pack.offerToken?.let { productParams.setOfferToken(it) }
+        val flowParams = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(productParams.build()))
+            .setObfuscatedAccountId(PremiumConfig.accountIdFor(userId))
+            .build()
+        val result = client.launchBillingFlow(activity, flowParams)
+        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+            _messages.tryEmit("Tidak bisa membuka pembayaran Google Play (kode ${result.responseCode}).")
+        }
+    }
+
+    /**
+     * Memotong 1 kredit setelah analisis AI berhasil (pengguna non-premium).
+     * Mengembalikan saldo baru, atau null bila gagal (mis. tanpa internet).
+     */
+    suspend fun useCredit(): Int? = withContext(Dispatchers.IO) {
+        try {
+            val callable = FirebaseFunctions.getInstance(PremiumConfig.FUNCTIONS_REGION)
+                .getHttpsCallable(PremiumConfig.USE_CREDIT_FUNCTION)
+            val data = Tasks.await(callable.call(hashMapOf<String, Any>()), 20, TimeUnit.SECONDS).data as? Map<*, *>
+            (data?.get("balance") as? Number)?.toInt()
+        } catch (e: Exception) {
+            Log.w(TAG, "useCredit failed", e)
+            null
+        }
+    }
+
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
@@ -176,13 +251,7 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
         currentUserId = userId
         scope.launch {
             if (!ensureConnected()) return@launch
-            val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
-            val purchases = suspendCancellableCoroutine<List<Purchase>> { cont ->
-                client.queryPurchasesAsync(params) { result, list ->
-                    if (!cont.isActive) return@queryPurchasesAsync
-                    cont.resume(if (result.responseCode == BillingClient.BillingResponseCode.OK) list else emptyList())
-                }
-            }
+            val purchases = queryOwned(BillingClient.ProductType.SUBS) + queryOwned(BillingClient.ProductType.INAPP)
             if (purchases.isEmpty() && announce) {
                 _messages.tryEmit("Tidak ada langganan aktif di akun Google Play ini.")
             }
@@ -190,8 +259,27 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
         }
     }
 
+    private suspend fun queryOwned(productType: String): List<Purchase> {
+        val params = QueryPurchasesParams.newBuilder().setProductType(productType).build()
+        return suspendCancellableCoroutine { cont ->
+            client.queryPurchasesAsync(params) { result, list ->
+                if (!cont.isActive) return@queryPurchasesAsync
+                cont.resume(if (result.responseCode == BillingClient.BillingResponseCode.OK) list else emptyList())
+            }
+        }
+    }
+
     private suspend fun processPurchases(purchases: List<Purchase>, userId: String, announce: Boolean) {
         for (purchase in purchases) {
+            val creditProduct = purchase.products.firstOrNull { it in PremiumConfig.CREDIT_PACKS }
+            if (creditProduct != null) {
+                when (purchase.purchaseState) {
+                    Purchase.PurchaseState.PENDING ->
+                        if (announce) _messages.tryEmit("Pembayaran masih diproses. Kredit masuk setelah pembayaran selesai.")
+                    Purchase.PurchaseState.PURCHASED -> grantCredits(purchase, creditProduct, announce)
+                }
+                continue
+            }
             if (PremiumConfig.PRODUCT_ID !in purchase.products) continue
             when (purchase.purchaseState) {
                 Purchase.PurchaseState.PENDING ->
@@ -232,6 +320,51 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
             }
         } finally {
             _busy.value = false
+        }
+    }
+
+    /** Kirim pembelian kredit ke server (menambah saldo sekali saja), lalu "konsumsi" agar bisa dibeli lagi. */
+    private suspend fun grantCredits(purchase: Purchase, productId: String, announce: Boolean) {
+        _busy.value = true
+        try {
+            val data = withContext(Dispatchers.IO) {
+                val callable = FirebaseFunctions.getInstance(PremiumConfig.FUNCTIONS_REGION)
+                    .getHttpsCallable(PremiumConfig.VERIFY_CREDIT_FUNCTION)
+                Tasks.await(
+                    callable.call(hashMapOf("purchaseToken" to purchase.purchaseToken, "productId" to productId)),
+                    30,
+                    TimeUnit.SECONDS,
+                ).data as? Map<*, *>
+            }
+            consume(purchase)
+            if (announce) {
+                val granted = (data?.get("granted") as? Number)?.toInt() ?: 0
+                val balance = (data?.get("balance") as? Number)?.toInt()
+                _messages.tryEmit("$granted kredit ditambahkan." + (balance?.let { " Saldo sekarang: $it kredit." } ?: ""))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "verifyCreditPurchase failed", e)
+            val reason: String? = (e.cause ?: e).message
+            if (announce) {
+                _messages.tryEmit(
+                    "Pembayaran berhasil, tetapi kredit belum bisa ditambahkan" + (reason?.let { " ($it)" } ?: "") +
+                        ". Tekan \"Pulihkan pembelian\" untuk mencoba lagi.",
+                )
+            }
+        } finally {
+            _busy.value = false
+        }
+    }
+
+    private suspend fun consume(purchase: Purchase) {
+        val params = ConsumeParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
+        suspendCancellableCoroutine { cont ->
+            client.consumeAsync(params) { result, _ ->
+                if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                    Log.w(TAG, "consumeAsync: ${result.responseCode} ${result.debugMessage}")
+                }
+                if (cont.isActive) cont.resume(Unit)
+            }
         }
     }
 

@@ -359,6 +359,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Saldo kredit: hanya diubah Cloud Function (verifyCreditPurchase menambah, useCredit mengurangi).
+    match /credits/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
     // Catatan token pembelian (dipakai Cloud Function untuk mencegah satu pembelian dipakai banyak akun).
     match /purchaseTokens/{tokenId} {
       allow read, write: if false;

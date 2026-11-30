@@ -32,3 +32,19 @@ test("expired, on hold, pending and other products give no premium", () => {
   }
   assert.equal(evaluateSubscription(sub("SUBSCRIPTION_STATE_ACTIVE", "2026-12-08T00:00:00Z"), "other", now).active, false);
 });
+
+const { evaluateCreditPurchase } = require("../entitlement");
+
+test("paid credit purchase grants pack credits times quantity", () => {
+  const r = evaluateCreditPurchase({ purchaseState: 0, consumptionState: 0, quantity: 2, obfuscatedExternalAccountId: "x" }, "kredit_40");
+  assert.equal(r.paid, true);
+  assert.equal(r.credits, 80);
+  assert.equal(r.obfuscatedAccountId, "x");
+});
+
+test("pending, canceled or unknown products grant nothing", () => {
+  assert.equal(evaluateCreditPurchase({ purchaseState: 2 }, "kredit_15").credits, 0);
+  assert.equal(evaluateCreditPurchase({ purchaseState: 2 }, "kredit_15").pending, true);
+  assert.equal(evaluateCreditPurchase({ purchaseState: 1 }, "kredit_15").credits, 0);
+  assert.equal(evaluateCreditPurchase({ purchaseState: 0 }, "kredit_999").credits, 0);
+});
