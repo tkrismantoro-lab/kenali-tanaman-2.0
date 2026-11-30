@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.google.firebase.auth.auth
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.DarkMode
@@ -353,12 +357,8 @@ fun ProfileAndSettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(14.dp), color = PrimaryGreen, modifier = Modifier.size(52.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        ProfileAvatar()
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = profile?.displayName?.ifBlank { "Pekebun" } ?: "Pekebun",
@@ -697,4 +697,116 @@ private fun AppearanceSection() {
             }
         }
     }
+}
+
+/**
+ * Foto profil: foto pilihan pengguna (disimpan di HP) bila ada, kalau tidak foto akun Google,
+ * kalau tidak ada juga ikon orang. Ketuk untuk mengganti.
+ */
+@Composable
+private fun ProfileAvatar() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val user = com.google.firebase.Firebase.auth.currentUser
+    val uid = user?.uid ?: "demo"
+    val file = remember(uid) { java.io.File(context.filesDir, "profile_photo_$uid.jpg") }
+    var custom by remember(uid) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uid) {
+        custom = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (file.exists()) android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null
+        }
+    }
+
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                custom = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bmp = com.example.ui.components.decodeUriToBitmap(context, uri) ?: return@withContext null
+                    val square = cropSquare(bmp, 512)
+                    java.io.FileOutputStream(file).use { square.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+                    square.asImageBitmap()
+                }
+            }
+        }
+    }
+    val openPicker = {
+        menuOpen = false
+        picker.launch(
+            androidx.activity.result.PickVisualMediaRequest(
+                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+            )
+        )
+    }
+
+    Box {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clickable { if (custom != null) menuOpen = true else openPicker() }
+        ) {
+            val shape = androidx.compose.foundation.shape.CircleShape
+            val photo = custom
+            when {
+                photo != null -> androidx.compose.foundation.Image(
+                    bitmap = photo,
+                    contentDescription = "Foto profil",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).clip(shape)
+                )
+                user?.photoUrl != null -> coil.compose.AsyncImage(
+                    model = user.photoUrl,
+                    contentDescription = "Foto profil",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).clip(shape)
+                )
+                else -> Surface(shape = shape, color = PrimaryGreen, modifier = Modifier.size(64.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Person, contentDescription = "Foto profil", tint = Color.White, modifier = Modifier.size(36.dp))
+                    }
+                }
+            }
+            Surface(
+                shape = shape,
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 2.dp,
+                modifier = Modifier.align(Alignment.BottomEnd).size(24.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.PhotoCamera,
+                        contentDescription = "Ganti foto profil",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Ganti foto dari galeri") },
+                onClick = { openPicker() }
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(if (user?.photoUrl != null) "Pakai foto akun Google" else "Hapus foto") },
+                onClick = {
+                    menuOpen = false
+                    file.delete()
+                    custom = null
+                }
+            )
+        }
+    }
+}
+
+/** Memotong bagian tengah menjadi persegi dan mengecilkannya ke [size] piksel. */
+private fun cropSquare(src: android.graphics.Bitmap, size: Int): android.graphics.Bitmap {
+    val side = minOf(src.width, src.height)
+    val x = (src.width - side) / 2
+    val y = (src.height - side) / 2
+    val cropped = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
+    return if (side > size) android.graphics.Bitmap.createScaledBitmap(cropped, size, size, true) else cropped
 }
