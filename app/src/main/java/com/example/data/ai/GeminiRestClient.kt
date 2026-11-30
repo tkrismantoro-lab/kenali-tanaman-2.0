@@ -36,9 +36,9 @@ sealed interface GeminiPart {
 }
 
 /**
- * Klien REST langsung ke Gemini Developer API (generativelanguage.googleapis.com) memakai API key
- * dari Google AI Studio. Dipakai sebagai pengganti Firebase AI Logic, yang membutuhkan
- * google-services.json asli dari project Firebase yang sudah dikonfigurasi.
+ * Klien REST untuk Gemini dengan format generateContent. Aplikasi memakainya lewat Firebase AI
+ * Logic (firebasevertexai.googleapis.com), dengan API key Firebase plus token App Check di
+ * [headersProvider]; tidak ada API key Gemini di dalam APK.
  *
  * Header X-Android-Package dan X-Android-Cert dikirim supaya API key bisa dibatasi ke aplikasi
  * ini (pembatasan "Android apps" di Google Cloud Console).
@@ -48,6 +48,8 @@ sealed interface GeminiPart {
  */
 class GeminiRestClient(
     private val apiKeyProvider: () -> String,
+    /** Header tambahan per permintaan (mis. X-Firebase-AppCheck). Dipanggil di thread latar belakang. */
+    private val headersProvider: () -> Map<String, String> = { emptyMap() },
     private val androidPackage: String? = null,
     private val androidCertSha1: String? = null,
     private val models: List<String> = DEFAULT_MODELS,
@@ -197,13 +199,14 @@ class GeminiRestClient(
             throw GeminiApiException(
                 0,
                 "NO_API_KEY",
-                "API key Gemini belum diatur. Isi GEMINI_API_KEY di file .env (atau secret GitHub Actions) lalu build ulang.",
+                "Konfigurasi Firebase (google-services.json) tidak terbaca, jadi AI tidak bisa dipanggil.",
             )
         }
         val builder = Request.Builder()
             .url("$baseUrl/models/$path")
             .header("x-goog-api-key", key)
             .post(json.toRequestBody(JSON))
+        headersProvider().forEach { (name, value) -> if (value.isNotEmpty()) builder.header(name, value) }
         androidPackage?.let { builder.header("X-Android-Package", it) }
         androidCertSha1?.let { builder.header("X-Android-Cert", it) }
         return builder.build()

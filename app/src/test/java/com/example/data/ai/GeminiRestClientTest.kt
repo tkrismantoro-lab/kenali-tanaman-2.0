@@ -36,6 +36,8 @@ class GeminiRestClientTest {
                 "key" to ex.requestHeaders.getFirst("x-goog-api-key").orEmpty(),
                 "pkg" to ex.requestHeaders.getFirst("X-Android-Package").orEmpty(),
                 "cert" to ex.requestHeaders.getFirst("X-Android-Cert").orEmpty(),
+                "appcheck" to ex.requestHeaders.getFirst("X-Firebase-AppCheck").orEmpty(),
+                "appid" to ex.requestHeaders.getFirst("X-Firebase-AppId").orEmpty(),
             )
             requests.add(Triple(path + (ex.requestURI.query?.let { "?$it" } ?: ""), headers, JSONObject(String(ex.requestBody.readBytes()))))
             val model = path.substringBefore(':')
@@ -72,6 +74,7 @@ class GeminiRestClientTest {
         server = s
         return GeminiRestClient(
             apiKeyProvider = { key },
+            headersProvider = { mapOf("X-Firebase-AppCheck" to "token-123", "X-Firebase-AppId" to "1:1:android:1", "X-Empty" to "") },
             androidPackage = "com.aistudio.kenalitanaman.kxmpzq",
             androidCertSha1 = "ABCDEF",
             models = listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL),
@@ -120,6 +123,8 @@ class GeminiRestClientTest {
         assertEquals("test-key", headers["key"])
         assertEquals("com.aistudio.kenalitanaman.kxmpzq", headers["pkg"])
         assertEquals("ABCDEF", headers["cert"])
+        assertEquals("token-123", headers["appcheck"])
+        assertEquals("1:1:android:1", headers["appid"])
         val parts = body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
         assertEquals("image/jpeg", parts.getJSONObject(0).getJSONObject("inlineData").getString("mimeType"))
         assertEquals("QUJD", parts.getJSONObject(0).getJSONObject("inlineData").getString("data"))

@@ -28,8 +28,8 @@ jobs:
       - name: Verify app/google-services.json matches registered SHA-1 and API key
         run: |
           test -f app/google-services.json
-          grep -q "d90b34e13dec26528905ddb813e64ccc01442a40" app/google-services.json
-          grep -q "AIzaSy" app/google-services.json
+          grep -q "20a8b495fd45d7b94269364713d5dc28501da93c" app/google-services.json
+          grep -q "AIza" app/google-services.json
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

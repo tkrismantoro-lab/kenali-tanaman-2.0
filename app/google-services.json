@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "102221937433",
+    "project_id": "kenali-tanaman",
+    "storage_bucket": "kenali-tanaman.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:102221937433:android:655a040d82a61795492388",
+        "android_client_info": {
+          "package_name": "id.kenalitanaman.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "102221937433-got7d05olnfc50b96i668cm9m4pg41hh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.kenalitanaman.app",
+            "certificate_hash": "20a8b495fd45d7b94269364713d5dc28501da93c"
+          }
+        },
+        {
+          "client_id": "102221937433-q4mikoolm64oe438in5jav0ubcr3vmv5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAubLsy1P01Efb3ise44GpPKmvrp6VbAI8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "102221937433-q4mikoolm64oe438in5jav0ubcr3vmv5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

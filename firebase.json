@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-kenalita-583b8ac8-6a9a-406e-9987-a65b04230554",
+      "database": "(default)",
       "rules": "firestore.rules"
     }
   ],

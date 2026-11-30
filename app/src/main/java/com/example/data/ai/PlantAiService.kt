@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.util.Base64
 import android.util.Log
-import com.example.BuildConfig
 import com.example.model.AiDiagnosisResult
 import com.example.model.AiIdentificationResult
 import com.example.model.AiPossibleCause
@@ -14,9 +13,12 @@ import com.example.model.ChatMessage
 import com.example.model.CultivationMethod
 import com.example.model.GrowthStage
 import com.example.model.HealthStatus
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
@@ -26,8 +28,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Layanan AI tanaman. Memanggil Gemini Developer API langsung lewat [GeminiRestClient] dengan
- * API key dari Google AI Studio (GEMINI_API_KEY), tanpa Firebase AI Logic.
+ * Layanan AI tanaman. Memanggil Gemini lewat Firebase AI Logic (backend Gemini Developer API)
+ * memakai [GeminiRestClient]: API key Firebase dari google-services.json plus token App Check,
+ * sehingga tidak ada API key Gemini di dalam APK.
  */
 class PlantAiService(
     private val client: GeminiRestClient = defaultClient(),
@@ -68,20 +71,30 @@ When the available information is insufficient, explain what additional informat
 """
 
 
+        private const val FIREBASE_AI_ENDPOINT = "https://firebasevertexai.googleapis.com/v1beta"
+
         private fun defaultClient(): GeminiRestClient {
-            val context = runCatching { FirebaseApp.getInstance().applicationContext }.getOrNull()
+            val app = runCatching { FirebaseApp.getInstance() }.getOrNull()
+            val context = app?.applicationContext
+            val projectId = app?.options?.projectId.orEmpty()
             return GeminiRestClient(
-                apiKeyProvider = { resolveApiKey() },
+                apiKeyProvider = { app?.options?.apiKey.orEmpty() },
+                headersProvider = {
+                    mapOf(
+                        "X-Firebase-AppId" to app?.options?.applicationId.orEmpty(),
+                        "X-Firebase-AppCheck" to appCheckToken(),
+                    )
+                },
                 androidPackage = context?.packageName,
                 androidCertSha1 = context?.let { signingCertSha1(it) },
+                baseUrl = "$FIREBASE_AI_ENDPOINT/projects/$projectId",
             )
         }
 
-        /** GEMINI_API_KEY dari .env (lewat Secrets Gradle Plugin); bila kosong, API key di google-services.json. */
-        private fun resolveApiKey(): String =
-            BuildConfig.GEMINI_API_KEY.trim().ifEmpty {
-                runCatching { FirebaseApp.getInstance().options.apiKey }.getOrNull().orEmpty()
-            }
+        /** Token App Check terbaru; kosong bila belum bisa didapat (server lalu menjawab 401). */
+        private fun appCheckToken(): String = runCatching {
+            Tasks.await(FirebaseAppCheck.getInstance().getAppCheckToken(false), 15, TimeUnit.SECONDS).token
+        }.onFailure { Log.w(TAG, "App Check token unavailable", it) }.getOrDefault("")
 
         /** SHA-1 sertifikat penanda tangan APK (heksadesimal kapital), untuk header X-Android-Cert. */
         @Suppress("DEPRECATION")
@@ -496,12 +509,18 @@ When the available information is insufficient, explain what additional informat
         return when {
             e.apiStatus == "NO_API_KEY" -> detail
             e.status == 0 -> "Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda."
+            detail.contains("App Check", ignoreCase = true) ->
+                "Aplikasi ini belum diverifikasi App Check. Buka tombol \"Diagnostik & Token AI\", salin token, " +
+                    "lalu daftarkan di Firebase Console → App Check → Manage debug tokens. ($detail)"
+            detail.contains("SERVICE_DISABLED", ignoreCase = true) ||
+                detail.contains("has not been used", ignoreCase = true) ->
+                "Firebase AI Logic belum diaktifkan di project Firebase. Aktifkan di Firebase Console → AI Logic. ($detail)"
             detail.contains("API key not valid", ignoreCase = true) ||
                 detail.contains("API_KEY_INVALID", ignoreCase = true) ||
                 e.status == 401 ->
-                "API key Gemini tidak valid. Buat key baru di aistudio.google.com, simpan sebagai GEMINI_API_KEY, lalu build ulang. ($detail)"
+                "API key Firebase ditolak. Pastikan google-services.json di aplikasi sama dengan project Firebase Anda. ($detail)"
             e.status == 403 ->
-                "API key Gemini ditolak ($detail). Bila key dibatasi untuk aplikasi Android, pastikan nama paket dan SHA-1 APK ini sudah didaftarkan."
+                "Akses AI ditolak ($detail). Pastikan Firebase AI Logic aktif dan SHA-1 aplikasi terdaftar di Firebase."
             e.status == 429 ->
                 "Kuota atau batas permintaan Gemini tercapai. Coba lagi beberapa saat lagi. ($detail)"
             e.status == 404 -> "Model AI tidak tersedia untuk API key ini. ($detail)"
