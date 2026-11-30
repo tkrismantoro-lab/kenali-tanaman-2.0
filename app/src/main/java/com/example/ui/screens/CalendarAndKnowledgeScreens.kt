@@ -206,7 +206,7 @@ fun CareCalendarScreen(
                             }
                             if (task.reason.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Surface(color = LightGreen, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = "Alasan: ${task.reason}",
                                         style = MaterialTheme.typography.bodySmall,
@@ -550,7 +550,7 @@ fun KnowledgeArticleScreen(
                     ArticleSectionCard("Tindakan Pencegahan", problem.preventiveActions)
                 }
                 item {
-                    Surface(color = LightGreen, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text("Evaluasi: ${problem.followUpDays} hari", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("Respons diharapkan: ${problem.expectedResponse}", style = MaterialTheme.typography.bodySmall)

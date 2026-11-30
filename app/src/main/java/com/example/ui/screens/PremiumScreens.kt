@@ -266,8 +266,8 @@ fun PremiumPaywallScreen(
                     }
                 }
                 notice?.let {
-                    Surface(color = LightGreen, shape = RoundedCornerShape(14.dp)) {
-                        Text(it, color = DarkGreen, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(14.dp)) {
+                        Text(it, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -470,7 +470,7 @@ private fun PlanCard(plan: PlanOption, selected: Boolean, savingPercent: Int?, o
             modifier = Modifier.fillMaxWidth().padding(top = if (isYearly) 10.dp else 0.dp).clickable(onClick = onSelect),
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) PrimaryGreen else MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = if (selected) LightGreen else MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -565,7 +565,7 @@ private fun CreditPackCard(pack: CreditPack, enabled: Boolean, onBuy: () -> Unit
 
 @Composable
 private fun ActivePremiumCard(premium: PremiumStatus, onManage: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = LightGreen)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(6.dp))
@@ -613,7 +613,7 @@ fun PremiumStatusBanner(
 ) {
     if (premium.loading) return
     Surface(
-        color = LightGreen,
+        color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.fillMaxWidth().clickable(onClick = onOpenPremium),
     ) {

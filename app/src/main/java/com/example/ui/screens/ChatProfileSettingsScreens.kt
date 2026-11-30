@@ -343,7 +343,7 @@ fun ProfileAndSettingsScreen(
 
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = LightGreen),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -359,12 +359,12 @@ fun ProfileAndSettingsScreen(
                                 text = profile?.displayName?.ifBlank { "Pekebun" } ?: "Pekebun",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = DarkGreen
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
                                 text = if (isDemoMode) "Mode Demo Lokal (Belum sinkron cloud)" else (userEmail ?: "Akun Google Terhubung"),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = DarkGreen.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
                         }
                     }

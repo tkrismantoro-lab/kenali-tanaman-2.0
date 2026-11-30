@@ -192,7 +192,7 @@ fun IdentifyPlantScreen(
                                 .fillMaxWidth()
                                 .height(140.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(LightGreen),
+                                .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -257,7 +257,7 @@ fun IdentifyPlantScreen(
             is UiState.Loading -> {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = LightGreen),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -346,7 +346,7 @@ fun IdentifyPlantScreen(
                             ) {
                                 PillBadge(
                                     text = res.category,
-                                    containerColor = LightGreen,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = PrimaryGreen
                                 )
                                 ConfidenceBadge(res.confidence)

@@ -158,7 +158,7 @@ fun TreatmentTrackingScreen(
                             Text("Jadwal evaluasi: ${plan.followUpDate} • Harapan: ${plan.expectedResponse}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                             if (plan.outcomeNotes.isNotBlank()) {
-                                Surface(color = LightGreen, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                     Text("Catatan hasil: ${plan.outcomeNotes}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
                                 }
                             }
@@ -419,7 +419,7 @@ fun GrowthMonitoringScreen(
                             }
                             if (!photo.aiSummary.isNullOrBlank()) {
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Surface(color = LightGreen, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = photo.aiSummary,
                                         style = MaterialTheme.typography.bodySmall,
@@ -705,7 +705,7 @@ fun PhotoComparisonScreen(
                     }
                     is UiState.Success -> item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = LightGreen),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {

@@ -149,7 +149,7 @@ fun PlantDoctorScreen(
         ) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = LightGreen),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -345,7 +345,7 @@ fun PlantDoctorScreen(
                 is UiState.Loading -> {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = LightGreen),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -517,7 +517,7 @@ private fun DiagnosisResultSection(
             }
 
             Surface(
-                color = LightGreen,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {

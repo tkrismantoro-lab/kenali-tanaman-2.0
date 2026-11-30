@@ -382,7 +382,7 @@ fun HomeDashboardScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Card(
                 onClick = onOpenFeaturedGuide,
-                colors = CardDefaults.cardColors(containerColor = LightGreen),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 border = BorderStroke(1.dp, Mint),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -412,18 +412,18 @@ fun HomeDashboardScreen(
                             text = "Panduan Menanam Cabai di Polybag",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = DarkGreen
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
                             text = "Cocok untuk pemula — lengkap untuk Organik, Nonorganik, & Kombinasi.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = DarkGreen.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = "Buka panduan",
-                        tint = DarkGreen
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }
@@ -517,7 +517,7 @@ private fun QuickActionCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(LightGreen),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = PrimaryGreen)

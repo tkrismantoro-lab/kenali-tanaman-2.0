@@ -222,7 +222,7 @@ fun PlantProfileScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = LightGreen),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     border = BorderStroke(1.dp, PrimaryGreen.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -423,7 +423,7 @@ fun PlantProfileScreen(
                                 onSwitchMethod(m)
                             },
                             colors = CardDefaults.cardColors(
-                                containerColor = if (plantMethod == m) LightGreen else MaterialTheme.colorScheme.surface
+                                containerColor = if (plantMethod == m) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
                             ),
                             border = BorderStroke(
                                 width = if (plantMethod == m) 2.dp else 1.dp,

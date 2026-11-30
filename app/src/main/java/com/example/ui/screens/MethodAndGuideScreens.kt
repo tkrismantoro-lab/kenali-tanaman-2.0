@@ -174,7 +174,7 @@ private fun MethodOptionCard(method: CultivationMethod, selected: Boolean, onSel
         onClick = onSelect,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) LightGreen else MaterialTheme.colorScheme.surface
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
@@ -193,7 +193,7 @@ private fun MethodOptionCard(method: CultivationMethod, selected: Boolean, onSel
                         text = method.labelId,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (selected) DarkGreen else MaterialTheme.colorScheme.onSurface
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = method.shortDesc,
@@ -330,7 +330,7 @@ fun CultivationGuideScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = LightGreen),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -475,7 +475,7 @@ private fun StageTimelineCard(
     Card(
         onClick = onToggleExpand,
         colors = CardDefaults.cardColors(
-            containerColor = if (isCompleted) LightGreen.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
+            containerColor = if (isCompleted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(1.dp, if (isCompleted) PrimaryGreen else MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
@@ -523,10 +523,10 @@ private fun StageTimelineCard(
                     Text("✓ $item", style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Surface(color = LightGreen, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Tips Khusus (${method.labelId}):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = DarkGreen)
-                        Text(methodTips, style = MaterialTheme.typography.bodySmall, color = DarkGreen)
+                        Text("Tips Khusus (${method.labelId}):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(methodTips, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
                 if (stage.commonMistakes.isNotEmpty()) {

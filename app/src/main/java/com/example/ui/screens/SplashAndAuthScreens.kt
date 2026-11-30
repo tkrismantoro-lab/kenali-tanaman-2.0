@@ -314,7 +314,7 @@ private fun FeatureBullet(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(LightGreen),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = PrimaryGreen)
@@ -443,7 +443,7 @@ fun OnboardingScreen(
                     Card(
                         onClick = { preferredMethod = method },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (preferredMethod == method) LightGreen else MaterialTheme.colorScheme.surface
+                            containerColor = if (preferredMethod == method) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
                         ),
                         border = BorderStroke(
                             width = if (preferredMethod == method) 2.dp else 1.dp,
