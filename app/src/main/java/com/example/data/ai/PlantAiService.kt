@@ -1,7 +1,12 @@
 package com.example.data.ai
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
+import android.util.Base64
 import android.util.Log
+import com.example.BuildConfig
 import com.example.model.AiDiagnosisResult
 import com.example.model.AiIdentificationResult
 import com.example.model.AiPossibleCause
@@ -9,23 +14,27 @@ import com.example.model.ChatMessage
 import com.example.model.CultivationMethod
 import com.example.model.GrowthStage
 import com.example.model.HealthStatus
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.FirebaseApp
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
 import org.json.JSONObject
 
-class PlantAiService {
+/**
+ * Layanan AI tanaman. Memanggil Gemini Developer API langsung lewat [GeminiRestClient] dengan
+ * API key dari Google AI Studio (GEMINI_API_KEY), tanpa Firebase AI Logic.
+ */
+class PlantAiService(
+    private val client: GeminiRestClient = defaultClient(),
+) {
     companion object {
         private const val TAG = "PlantAiService"
-        private const val MODEL_NAME = "gemini-3.8-flash"
+        private const val AI_TIMEOUT_MS = 90_000L
 
         private const val PLANT_DOCTOR_SYSTEM_PROMPT = """
 You are Plant Doctor AI, an agricultural assistant specializing in horticulture, plant cultivation, plant health monitoring, and preliminary plant disease diagnosis.
@@ -57,142 +66,153 @@ You must:
 Your responses must be practical, structured, evidence-aware, and transparent about uncertainty.
 When the available information is insufficient, explain what additional information is needed instead of guessing.
 """
-    }
 
-    private val identificationSchema by lazy {
-        Schema.obj(
-            properties = mapOf(
-                "common_name" to Schema.string("Common Indonesian plant name"),
-                "scientific_name" to Schema.string("Botanical scientific name"),
-                "local_names" to Schema.array(Schema.string(), "Alternative Indonesian local names"),
-                "category" to Schema.string("Plant category e.g. Sayuran Buah, Sayuran Daun, Buah, Umbi"),
-                "confidence" to Schema.enumeration(listOf("low", "moderate", "high"), "Identification confidence"),
-                "visible_characteristics" to Schema.array(Schema.string(), "Objective visible plant traits"),
-                "description" to Schema.string("Friendly simple Indonesian description of the plant"),
-                "benefits_or_uses" to Schema.string("Practical culinary, household, or agricultural benefits"),
-                "toxicity_warning" to Schema.string("Toxicity note if relevant, or empty string if safe/none"),
-                "cultivation_suitability" to Schema.string("Suitability for polybag, pot, or open soil in Indonesia"),
-                "possible_matches" to Schema.array(Schema.string(), "Top alternative matches when confidence is low/moderate"),
-                "photo_retake_advice" to Schema.string("Advice for better photo if needed, or empty string if clear")
-            ),
-            optionalProperties = listOf("toxicity_warning", "photo_retake_advice")
-        )
-    }
 
-    private val diagnosisSchema by lazy {
-        Schema.obj(
-            properties = mapOf(
-                "plant_name" to Schema.string("Plant common Indonesian name"),
-                "scientific_name" to Schema.string("Botanical scientific name"),
-                "condition_summary" to Schema.string("Short friendly Indonesian summary of current visible condition"),
-                "health_status" to Schema.enumeration(
-                    listOf("healthy", "needs_attention", "problem", "follow_up"),
-                    "Plant health status"
-                ),
-                "visual_observations" to Schema.array(Schema.string(), "Objective visual observations only"),
-                "possible_causes" to Schema.array(
-                    Schema.obj(
-                        properties = mapOf(
-                            "cause" to Schema.string("Possible cause name in simple Indonesian"),
-                            "confidence" to Schema.enumeration(listOf("low", "moderate", "high"), "Evidence confidence"),
-                            "supporting_evidence" to Schema.string("Visible or reported evidence supporting this cause"),
-                            "missing_evidence" to Schema.string("What evidence is still missing"),
-                            "additional_check" to Schema.string("Simple check the user can do at home")
-                        )
-                    ),
-                    "Up to 3 possible causes"
-                ),
-                "confidence" to Schema.enumeration(listOf("low", "moderate", "high"), "Overall evidence quality"),
-                "risk_level" to Schema.enumeration(listOf("low", "moderate", "high", "urgent"), "Plant health risk level"),
-                "recommended_actions" to Schema.array(Schema.string(), "Numbered actionable steps respecting cultivation method"),
-                "follow_up_days" to Schema.integer("Recommended days until follow-up check (1-14)"),
-                "expected_improvement" to Schema.string("What signs of improvement to look for"),
-                "warning_signs" to Schema.string("Signs requiring urgent attention or expert help"),
-                "limitations" to Schema.array(Schema.string(), "Diagnostic limitations and uncertainty notes"),
-                "clarifying_questions" to Schema.array(Schema.string(), "1-3 relevant follow-up questions if evidence is incomplete")
+        private fun defaultClient(): GeminiRestClient {
+            val context = runCatching { FirebaseApp.getInstance().applicationContext }.getOrNull()
+            return GeminiRestClient(
+                apiKeyProvider = { resolveApiKey() },
+                androidPackage = context?.packageName,
+                androidCertSha1 = context?.let { signingCertSha1(it) },
             )
-        )
-    }
+        }
 
-    private val aiClient by lazy {
-        Firebase.ai(backend = GenerativeBackend.googleAI())
-    }
-
-    private val vertexAiClient by lazy {
-        Firebase.ai(backend = GenerativeBackend.vertexAI("global"))
-    }
-
-    private val identificationModel by lazy {
-        aiClient.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = identificationSchema
+        /** GEMINI_API_KEY dari .env (lewat Secrets Gradle Plugin); bila kosong, API key di google-services.json. */
+        private fun resolveApiKey(): String =
+            BuildConfig.GEMINI_API_KEY.trim().ifEmpty {
+                runCatching { FirebaseApp.getInstance().options.apiKey }.getOrNull().orEmpty()
             }
-        )
-    }
 
-    private val identificationVertexFallbackModel by lazy {
-        vertexAiClient.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = identificationSchema
+        /** SHA-1 sertifikat penanda tangan APK (heksadesimal kapital), untuk header X-Android-Cert. */
+        @Suppress("DEPRECATION")
+        private fun signingCertSha1(context: Context): String? = runCatching {
+            val pm = context.packageManager
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                    .signingInfo?.apkContentsSigners
+            } else {
+                pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
             }
-        )
+            val cert = signatures?.firstOrNull() ?: return@runCatching null
+            MessageDigest.getInstance("SHA-1").digest(cert.toByteArray())
+                .joinToString("") { "%02X".format(it) }
+        }.getOrNull()
+
+        // --- Skema JSON (format OpenAPI yang dipakai responseSchema Gemini) ---
+
+        private fun str(description: String) = JSONObject().put("type", "STRING").put("description", description)
+
+        private fun int(description: String) = JSONObject().put("type", "INTEGER").put("description", description)
+
+        private fun enumOf(values: List<String>, description: String) =
+            str(description).put("enum", JSONArray(values))
+
+        private fun arr(items: JSONObject, description: String) =
+            JSONObject().put("type", "ARRAY").put("description", description).put("items", items)
+
+        private fun strArr(description: String) = arr(JSONObject().put("type", "STRING"), description)
+
+        private fun obj(properties: Map<String, JSONObject>, optional: List<String> = emptyList()): JSONObject {
+            val props = JSONObject()
+            properties.forEach { (name, schema) -> props.put(name, schema) }
+            return JSONObject()
+                .put("type", "OBJECT")
+                .put("properties", props)
+                .put("required", JSONArray(properties.keys.filterNot { it in optional }))
+                .put("propertyOrdering", JSONArray(properties.keys.toList()))
+        }
+
+        internal val identificationSchema: JSONObject by lazy {
+            obj(
+                linkedMapOf(
+                    "common_name" to str("Common Indonesian plant name"),
+                    "scientific_name" to str("Botanical scientific name"),
+                    "local_names" to strArr("Alternative Indonesian local names"),
+                    "category" to str("Plant category e.g. Sayuran Buah, Sayuran Daun, Buah, Umbi"),
+                    "confidence" to enumOf(listOf("low", "moderate", "high"), "Identification confidence"),
+                    "visible_characteristics" to strArr("Objective visible plant traits"),
+                    "description" to str("Friendly simple Indonesian description of the plant"),
+                    "benefits_or_uses" to str("Practical culinary, household, or agricultural benefits"),
+                    "toxicity_warning" to str("Toxicity note if relevant, or empty string if safe/none"),
+                    "cultivation_suitability" to str("Suitability for polybag, pot, or open soil in Indonesia"),
+                    "possible_matches" to strArr("Top alternative matches when confidence is low/moderate"),
+                    "photo_retake_advice" to str("Advice for better photo if needed, or empty string if clear"),
+                ),
+                optional = listOf("toxicity_warning", "photo_retake_advice"),
+            )
+        }
+
+        internal val diagnosisSchema: JSONObject by lazy {
+            obj(
+                linkedMapOf(
+                    "plant_name" to str("Plant common Indonesian name"),
+                    "scientific_name" to str("Botanical scientific name"),
+                    "condition_summary" to str("Short friendly Indonesian summary of current visible condition"),
+                    "health_status" to enumOf(
+                        listOf("healthy", "needs_attention", "problem", "follow_up"),
+                        "Plant health status",
+                    ),
+                    "visual_observations" to strArr("Objective visual observations only"),
+                    "possible_causes" to arr(
+                        obj(
+                            linkedMapOf(
+                                "cause" to str("Possible cause name in simple Indonesian"),
+                                "confidence" to enumOf(listOf("low", "moderate", "high"), "Evidence confidence"),
+                                "supporting_evidence" to str("Visible or reported evidence supporting this cause"),
+                                "missing_evidence" to str("What evidence is still missing"),
+                                "additional_check" to str("Simple check the user can do at home"),
+                            ),
+                        ),
+                        "Up to 3 possible causes",
+                    ),
+                    "confidence" to enumOf(listOf("low", "moderate", "high"), "Overall evidence quality"),
+                    "risk_level" to enumOf(listOf("low", "moderate", "high", "urgent"), "Plant health risk level"),
+                    "recommended_actions" to strArr("Numbered actionable steps respecting cultivation method"),
+                    "follow_up_days" to int("Recommended days until follow-up check (1-14)"),
+                    "expected_improvement" to str("What signs of improvement to look for"),
+                    "warning_signs" to str("Signs requiring urgent attention or expert help"),
+                    "limitations" to strArr("Diagnostic limitations and uncertainty notes"),
+                    "clarifying_questions" to strArr("1-3 relevant follow-up questions if evidence is incomplete"),
+                ),
+            )
+        }
     }
 
-    private val identificationJsonFallbackModel by lazy {
-        aiClient.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-            }
-        )
+    /**
+     * Meminta jawaban JSON sesuai [schema]. Bila server menolak skemanya (400), coba lagi dalam mode
+     * JSON biasa dengan daftar kunci di [jsonKeysHint].
+     */
+    private suspend fun generateJson(
+        parts: List<GeminiPart>,
+        schema: JSONObject,
+        jsonKeysHint: String,
+        systemInstruction: String? = null,
+    ): String = withTimeout(AI_TIMEOUT_MS) {
+        try {
+            client.generate(parts, systemInstruction, responseSchema = schema)
+        } catch (e: GeminiApiException) {
+            if (e.status != 400) throw e
+            Log.w(TAG, "Schema request rejected, retrying in plain JSON mode", e)
+            client.generate(
+                parts + GeminiPart.Text("Kembalikan HANYA objek JSON valid dengan kunci: $jsonKeysHint"),
+                systemInstruction,
+                responseSchema = null,
+                jsonOutput = true,
+            )
+        }
     }
 
-    private val diagnosisModel by lazy {
-        aiClient.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = diagnosisSchema
-            },
-            systemInstruction = content { text(PLANT_DOCTOR_SYSTEM_PROMPT) }
-        )
-    }
-
-    private val diagnosisVertexFallbackModel by lazy {
-        vertexAiClient.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = diagnosisSchema
-            },
-            systemInstruction = content { text(PLANT_DOCTOR_SYSTEM_PROMPT) }
-        )
-    }
-
-    private val diagnosisJsonFallbackModel by lazy {
-        aiClient.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-            },
-            systemInstruction = content { text(PLANT_DOCTOR_SYSTEM_PROMPT) }
-        )
-    }
-
-    private val generalTextModel by lazy {
-        aiClient.generativeModel(
-            modelName = MODEL_NAME,
-            systemInstruction = content { text(PLANT_DOCTOR_SYSTEM_PROMPT) }
-        )
+    private fun imagePart(bitmap: Bitmap): GeminiPart.InlineImage {
+        val scaled = scaleBitmapForUpload(bitmap)
+        val bytes = ByteArrayOutputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            out.toByteArray()
+        }
+        return GeminiPart.InlineImage(Base64.encodeToString(bytes, Base64.NO_WRAP), "image/jpeg")
     }
 
     suspend fun identifyPlant(bitmap: Bitmap): Result<AiIdentificationResult> {
         return try {
-            val scaled = scaleBitmapForUpload(bitmap)
             val promptText = """
                 Analisis foto tanaman ini dengan teliti.
                 Berikan identifikasi dalam Bahasa Indonesia yang ramah dan mudah dipahami pemula:
@@ -203,53 +223,18 @@ When the available information is insufficient, explain what additional informat
                 - Jika foto kurang jelas atau keyakinan tidak tinggi, sertakan kemungkinan kecocokan lain dan saran pengambilan foto ulang (misalnya foto daun, bunga, atau buah).
             """.trimIndent()
 
-            val response = try {
-                withTimeout(60_000L) {
-                    identificationModel.generateContent(
-                        content {
-                            image(scaled)
-                            text(promptText)
-                        }
-                    )
-                }
-            } catch (e: Exception) {
-                when {
-                    shouldFallbackToAlternateBackend(e) -> {
-                        Log.w(TAG, "Primary AI backend rejected request, retrying with Vertex AI backend", e)
-                        withTimeout(60_000L) {
-                            identificationVertexFallbackModel.generateContent(
-                                content {
-                                    image(scaled)
-                                    text(promptText)
-                                }
-                            )
-                        }
-                    }
-                    shouldRetryWithoutStrictSchema(e) -> {
-                        Log.w(TAG, "Schema identification failed, retrying in JSON mode", e)
-                        withTimeout(60_000L) {
-                            identificationJsonFallbackModel.generateContent(
-                                content {
-                                    image(scaled)
-                                    text(
-                                        "$promptText\n\nKembalikan HANYA objek JSON valid dengan kunci: " +
-                                            "common_name, scientific_name, local_names (array), category, " +
-                                            "confidence (low|moderate|high), visible_characteristics (array), " +
-                                            "description, benefits_or_uses, toxicity_warning, " +
-                                            "cultivation_suitability, possible_matches (array), photo_retake_advice."
-                                    )
-                                }
-                            )
-                        }
-                    }
-                    else -> throw e
-                }
-            }
-            val rawJson = response.text ?: throw IllegalStateException("AI mengembalikan respons kosong.")
+            val rawJson = generateJson(
+                parts = listOf(imagePart(bitmap), GeminiPart.Text(promptText)),
+                schema = identificationSchema,
+                jsonKeysHint = "common_name, scientific_name, local_names (array), category, " +
+                    "confidence (low|moderate|high), visible_characteristics (array), " +
+                    "description, benefits_or_uses, toxicity_warning, " +
+                    "cultivation_suitability, possible_matches (array), photo_retake_advice.",
+            )
             Result.success(parseIdentificationJson(rawJson))
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Plant identification timed out", e)
-            Result.failure(Exception("Analisis foto melebihi batas waktu 60 detik. Periksa koneksi lalu coba lagi."))
+            Result.failure(Exception("Analisis foto melebihi batas waktu. Periksa koneksi lalu coba lagi."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -293,62 +278,22 @@ When the available information is insufficient, explain what additional informat
                 5. Jika belum cukup bukti atau tidak ada foto, nyatakan ketidakpastian secara transparan.
             """.trimIndent()
 
-            val scaledBitmap = bitmap?.let { scaleBitmapForUpload(it) }
-            val response = try {
-                withTimeout(60_000L) {
-                    diagnosisModel.generateContent(
-                        content {
-                            if (scaledBitmap != null) {
-                                image(scaledBitmap)
-                            }
-                            text(promptText)
-                        }
-                    )
-                }
-            } catch (e: Exception) {
-                when {
-                    shouldFallbackToAlternateBackend(e) -> {
-                        Log.w(TAG, "Primary diagnosis backend rejected request, retrying with Vertex AI backend", e)
-                        withTimeout(60_000L) {
-                            diagnosisVertexFallbackModel.generateContent(
-                                content {
-                                    if (scaledBitmap != null) {
-                                        image(scaledBitmap)
-                                    }
-                                    text(promptText)
-                                }
-                            )
-                        }
-                    }
-                    shouldRetryWithoutStrictSchema(e) -> {
-                        Log.w(TAG, "Schema diagnosis failed, retrying in JSON mode", e)
-                        withTimeout(60_000L) {
-                            diagnosisJsonFallbackModel.generateContent(
-                                content {
-                                    if (scaledBitmap != null) {
-                                        image(scaledBitmap)
-                                    }
-                                    text(
-                                        "$promptText\n\nKembalikan HANYA objek JSON valid dengan kunci: " +
-                                            "plant_name, scientific_name, condition_summary, health_status " +
-                                            "(healthy|needs_attention|problem|follow_up), visual_observations (array), " +
-                                            "possible_causes (array of {cause, confidence, supporting_evidence, missing_evidence, additional_check}), " +
-                                            "confidence (low|moderate|high), risk_level (low|moderate|high|urgent), " +
-                                            "recommended_actions (array), follow_up_days (integer), expected_improvement, " +
-                                            "warning_signs, limitations (array), clarifying_questions (array)."
-                                    )
-                                }
-                            )
-                        }
-                    }
-                    else -> throw e
-                }
-            }
-            val rawJson = response.text ?: throw IllegalStateException("AI mengembalikan respons kosong.")
+            val parts = listOfNotNull(bitmap?.let { imagePart(it) }, GeminiPart.Text(promptText))
+            val rawJson = generateJson(
+                parts = parts,
+                schema = diagnosisSchema,
+                systemInstruction = PLANT_DOCTOR_SYSTEM_PROMPT,
+                jsonKeysHint = "plant_name, scientific_name, condition_summary, health_status " +
+                    "(healthy|needs_attention|problem|follow_up), visual_observations (array), " +
+                    "possible_causes (array of {cause, confidence, supporting_evidence, missing_evidence, additional_check}), " +
+                    "confidence (low|moderate|high), risk_level (low|moderate|high|urgent), " +
+                    "recommended_actions (array), follow_up_days (integer), expected_improvement, " +
+                    "warning_signs, limitations (array), clarifying_questions (array).",
+            )
             Result.success(parseDiagnosisJson(rawJson, plantName, scientificName))
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Plant diagnosis timed out", e)
-            Result.failure(Exception("Diagnosis melebihi batas waktu 60 detik. Silakan coba lagi."))
+            Result.failure(Exception("Diagnosis melebihi batas waktu. Silakan coba lagi."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -370,24 +315,18 @@ When the available information is insufficient, explain what additional informat
                 Jelaskan perubahan visual yang tampak secara objektif dalam Bahasa Indonesia sederhana (misalnya perubahan jumlah daun, kerapatan tajuk, warna daun, munculnya bunga/buah).
                 Jangan mengarang ukuran sentimeter yang tidak terlihat. Sertakan saran pemantauan selanjutnya.
             """.trimIndent()
-            val response = withTimeout(60_000L) {
-                generalTextModel.generateContent(
-                    content {
-                        if (beforeBitmap != null) image(scaleBitmapForUpload(beforeBitmap))
-                        if (afterBitmap != null) image(scaleBitmapForUpload(afterBitmap))
-                        text(promptText)
-                    }
-                )
+            val parts = listOfNotNull(
+                beforeBitmap?.let { imagePart(it) },
+                afterBitmap?.let { imagePart(it) },
+                GeminiPart.Text(promptText),
+            )
+            val text = withTimeout(AI_TIMEOUT_MS) {
+                client.generate(parts, PLANT_DOCTOR_SYSTEM_PROMPT)
             }
-            val text = response.text
-            if (text.isNullOrBlank()) {
-                Result.failure(Exception("AI mengembalikan respons kosong."))
-            } else {
-                Result.success(text)
-            }
+            Result.success(text)
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Photo comparison timed out", e)
-            Result.failure(Exception("Perbandingan foto melebihi batas waktu 60 detik."))
+            Result.failure(Exception("Perbandingan foto melebihi batas waktu."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -420,23 +359,20 @@ When the available information is insufficient, explain what additional informat
 
         val accumulated = StringBuilder()
         try {
-            withTimeout(60_000L) {
-                generalTextModel.generateContentStream(prompt).collect { chunk ->
-                    val chunkText = chunk.text.orEmpty()
-                    if (chunkText.isNotEmpty()) {
-                        accumulated.append(chunkText)
-                        emit(accumulated.toString())
-                    }
+            withTimeout(AI_TIMEOUT_MS) {
+                client.generateStream(listOf(GeminiPart.Text(prompt)), PLANT_DOCTOR_SYSTEM_PROMPT).collect { chunk ->
+                    accumulated.append(chunk)
+                    emit(accumulated.toString())
                 }
             }
             if (accumulated.isBlank()) {
                 throw IllegalStateException("AI tidak mengembalikan jawaban.")
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Chat stream timed out", e)
-            throw Exception("Permintaan chat melebihi batas waktu 60 detik.")
+            throw Exception("Permintaan chat melebihi batas waktu.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Chat stream failed", e)
             throw Exception(friendlyAiError(e))
@@ -521,24 +457,6 @@ When the available information is insufficient, explain what additional informat
         }
     }
 
-    private fun shouldFallbackToAlternateBackend(e: Exception): Boolean {
-        if (e is CancellationException || e is TimeoutCancellationException) return false
-        val msg = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
-        return msg.contains("api key not valid") ||
-            msg.contains("api_key_invalid") ||
-            msg.contains("genai config not found") ||
-            msg.contains("404")
-    }
-
-    private fun shouldRetryWithoutStrictSchema(e: Exception): Boolean {
-        if (e is CancellationException || e is TimeoutCancellationException) return false
-        val msg = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
-        if (msg.contains("403") || msg.contains("401") || msg.contains("appcheck") || msg.contains("429") || msg.contains("quota")) {
-            return false
-        }
-        return msg.contains("schema") || msg.contains("400") || msg.contains("invalid_argument") || msg.contains("json")
-    }
-
     internal fun scaleBitmapForUpload(bitmap: Bitmap): Bitmap {
         val softwareBitmap = if (bitmap.config == Bitmap.Config.HARDWARE || bitmap.config != Bitmap.Config.ARGB_8888) {
             bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
@@ -570,27 +488,25 @@ When the available information is insufficient, explain what additional informat
     }
 
     private fun friendlyAiError(e: Exception): String {
-        val detail = listOfNotNull(
-            e.localizedMessage?.takeIf { it.isNotBlank() },
-            e.cause?.localizedMessage?.takeIf { it.isNotBlank() }
-        ).distinct().joinToString(" — ")
+        if (e !is GeminiApiException) {
+            return e.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: "Gagal memproses permintaan AI (${e.javaClass.simpleName})."
+        }
+        val detail = e.message.orEmpty()
         return when {
+            e.apiStatus == "NO_API_KEY" -> detail
+            e.status == 0 -> "Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda."
             detail.contains("API key not valid", ignoreCase = true) ||
-                detail.contains("API_KEY_INVALID", ignoreCase = true) ->
-                "API key Firebase tidak valid atau belum aktif untuk Firebase AI Logic ($detail). Pastikan Anda memasang build APK terbaru dan memeriksa API key project di Google Cloud Console / Firebase Console."
-            detail.contains("403") ||
-                detail.contains("AppCheck", ignoreCase = true) ||
-                detail.contains("App Check", ignoreCase = true) ->
-                "Akses AI ditolak verifikasi App Check / izin API ($detail). Pastikan layanan Firebase AI Logic & App Check aktif."
-            detail.contains("429") || detail.contains("quota", ignoreCase = true) ->
-                "Batas permintaan AI sementara tercapai. Silakan coba beberapa saat lagi."
-            detail.contains("Unable to resolve host", ignoreCase = true) ||
-                detail.contains("UnknownHost", ignoreCase = true) ||
-                detail.contains("network", ignoreCase = true) ->
-                "Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda."
-            detail.contains("HARDWARE", ignoreCase = true) || detail.contains("compress", ignoreCase = true) ->
-                "Format foto tidak didukung untuk kompresi ($detail). Coba pilih foto lain."
-            else -> detail.ifBlank { "Gagal memproses permintaan AI (${e.javaClass.simpleName})." }
+                detail.contains("API_KEY_INVALID", ignoreCase = true) ||
+                e.status == 401 ->
+                "API key Gemini tidak valid. Buat key baru di aistudio.google.com, simpan sebagai GEMINI_API_KEY, lalu build ulang. ($detail)"
+            e.status == 403 ->
+                "API key Gemini ditolak ($detail). Bila key dibatasi untuk aplikasi Android, pastikan nama paket dan SHA-1 APK ini sudah didaftarkan."
+            e.status == 429 ->
+                "Kuota atau batas permintaan Gemini tercapai. Coba lagi beberapa saat lagi. ($detail)"
+            e.status == 404 -> "Model AI tidak tersedia untuk API key ini. ($detail)"
+            e.status >= 500 -> "Server AI sedang bermasalah. Coba lagi beberapa saat lagi. ($detail)"
+            else -> detail
         }
     }
 }

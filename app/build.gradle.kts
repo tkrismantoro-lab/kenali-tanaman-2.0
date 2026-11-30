@@ -108,6 +108,8 @@ dependencies {
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  // Panggilan langsung ke Gemini Developer API (lihat GeminiRestClient).
+  implementation(libs.okhttp)
 
   // Unused template dependencies commented out for lean APK size:
   // implementation(libs.accompanist.permissions)
@@ -120,7 +122,6 @@ dependencies {
   // implementation(libs.converter.moshi)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
-  // implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   // "ksp"(libs.androidx.room.compiler)
