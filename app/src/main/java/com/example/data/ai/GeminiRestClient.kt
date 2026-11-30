@@ -225,7 +225,12 @@ class GeminiRestClient(
                 override fun onFailure(call: Call, e: IOException) {
                     if (cont.isActive) {
                         cont.resumeWithException(
-                            GeminiApiException(0, "NETWORK", "Tidak dapat terhubung ke server AI: ${e.message}", e),
+                            GeminiApiException(
+                                0,
+                                "NETWORK",
+                                "${e.javaClass.simpleName}: ${e.message ?: "-"} [${request.url.host}]",
+                                e,
+                            ),
                         )
                     }
                 }
@@ -248,9 +253,9 @@ class GeminiRestClient(
 
         private fun defaultHttpClient() = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(75, TimeUnit.SECONDS)
+            .callTimeout(110, TimeUnit.SECONDS)
             .build()
 
         /** Teks jawaban: candidates[0].content.parts[].text, tanpa bagian "thought". */

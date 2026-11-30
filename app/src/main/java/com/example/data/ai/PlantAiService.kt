@@ -37,7 +37,7 @@ class PlantAiService(
 ) {
     companion object {
         private const val TAG = "PlantAiService"
-        private const val AI_TIMEOUT_MS = 120_000L
+        private const val AI_TIMEOUT_MS = 150_000L
 
         private const val PLANT_DOCTOR_SYSTEM_PROMPT = """
 You are Plant Doctor AI, an agricultural assistant specializing in horticulture, plant cultivation, plant health monitoring, and preliminary plant disease diagnosis.
@@ -508,7 +508,9 @@ When the available information is insufficient, explain what additional informat
         val detail = e.message.orEmpty()
         return when {
             e.apiStatus == "NO_API_KEY" -> detail
-            e.status == 0 -> "Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda."
+            e.status == 0 && (detail.contains("timeout", ignoreCase = true) || detail.contains("timed out", ignoreCase = true)) ->
+                "Server AI terlalu lama menjawab. Coba lagi dengan foto yang lebih jelas, atau tunggu sebentar. ($detail)"
+            e.status == 0 -> "Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda. ($detail)"
             detail.contains("App Check", ignoreCase = true) ->
                 "Aplikasi ini belum diverifikasi App Check. Buka tombol \"Diagnostik & Token AI\", salin token, " +
                     "lalu daftarkan di Firebase Console → App Check → Manage debug tokens. ($detail)"
