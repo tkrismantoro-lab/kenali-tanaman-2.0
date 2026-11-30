@@ -48,3 +48,21 @@ test("pending, canceled or unknown products grant nothing", () => {
   assert.equal(evaluateCreditPurchase({ purchaseState: 1 }, "kredit_15").credits, 0);
   assert.equal(evaluateCreditPurchase({ purchaseState: 0 }, "kredit_999").credits, 0);
 });
+
+const { normalizePromoCode, promoRejection } = require("../entitlement");
+
+test("promo codes are normalised and validated", () => {
+  assert.equal(normalizePromoCode("  sahabat kebun "), "SAHABATKEBUN");
+  assert.equal(normalizePromoCode("ab"), null);
+  assert.equal(normalizePromoCode("kode!"), null);
+});
+
+test("promo rejection rules", () => {
+  const ok = { active: true, credits: 10, maxUses: 100, uses: 5, expiresAt: null };
+  assert.equal(promoRejection(ok, now), null);
+  assert.match(promoRejection({ ...ok, active: false }, now), /tidak aktif/);
+  assert.match(promoRejection({ ...ok, uses: 100 }, now), /habis/);
+  assert.match(promoRejection({ ...ok, expiresAt: now - 1 }, now), /kedaluwarsa/);
+  assert.equal(promoRejection({ ...ok, maxUses: 0, uses: 9999 }, now), null);
+  assert.match(promoRejection(null, now), /tidak ditemukan/);
+});

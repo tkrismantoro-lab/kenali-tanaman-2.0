@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -202,6 +203,24 @@ fun PremiumPaywallScreen(
                     },
                 )
             }
+        }
+
+        var promoCode by rememberSaveable { mutableStateOf("") }
+        Spacer(Modifier.height(6.dp))
+        Text("Punya kode promo?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = promoCode,
+                onValueChange = { promoCode = it.uppercase().take(32) },
+                placeholder = { Text("Contoh: SAHABATKEBUN") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = { billing.redeemPromoCode(promoCode) },
+                enabled = !busy && promoCode.trim().length >= 3,
+            ) { Text("Tukar") }
         }
 
         if (busy) {

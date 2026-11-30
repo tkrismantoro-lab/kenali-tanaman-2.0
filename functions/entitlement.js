@@ -75,4 +75,27 @@ function evaluateCreditPurchase(purchase, productId) {
   };
 }
 
-module.exports = { accountIdFor, tokenKey, evaluateSubscription, evaluateCreditPurchase, CREDIT_PACKS, ENTITLED_STATES };
+/** Huruf besar, tanpa spasi; hanya A-Z, 0-9, - dan _ (3–32 karakter). Null bila tidak sah. */
+function normalizePromoCode(raw) {
+  const code = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  return /^[A-Z0-9_-]{3,32}$/.test(code) ? code : null;
+}
+
+/**
+ * Memeriksa apakah kode promo masih bisa dipakai. `promo` adalah isi dokumen promoCodes/{KODE}:
+ * { active: bool, credits: number, maxUses: number (0 = tanpa batas), uses: number, expiresAt: millis|null }
+ * Mengembalikan null bila sah, atau pesan alasan penolakan.
+ */
+function promoRejection(promo, nowMs) {
+  if (!promo || promo.active !== true) return "Kode promo tidak ditemukan atau sudah tidak aktif.";
+  if (!(Number(promo.credits) > 0)) return "Kode promo tidak berisi kredit.";
+  if (promo.expiresAt && Number(promo.expiresAt) <= nowMs) return "Kode promo sudah kedaluwarsa.";
+  const maxUses = Number(promo.maxUses) || 0;
+  if (maxUses > 0 && (Number(promo.uses) || 0) >= maxUses) return "Kuota kode promo sudah habis.";
+  return null;
+}
+
+module.exports = {
+  accountIdFor, tokenKey, evaluateSubscription, evaluateCreditPurchase, normalizePromoCode, promoRejection,
+  CREDIT_PACKS, ENTITLED_STATES,
+};

@@ -102,6 +102,22 @@ Firebase Console → **App Check → Apps** → aplikasi Android → pastikan **
 2. Masuk dengan Google → Profil → **Upgrade** → pilih paket → bayar dengan *test card*.
 3. Status di Profil berubah menjadi **Premium aktif**; Dokter Tanaman dan Chat AI terbuka.
 
+## Kode promo (bonus kredit)
+
+Untuk penjual tanaman, komunitas, atau kreator. Buat di Firebase Console → **Firestore Database** →
+**Start collection** `promoCodes` → Document ID = kodenya dalam huruf besar (mis. `SAHABATKEBUN`), dengan field:
+
+| Field | Tipe | Contoh | Arti |
+|---|---|---|---|
+| `active` | boolean | `true` | Matikan (`false`) untuk menghentikan kode |
+| `credits` | number | `10` | Kredit yang didapat per akun |
+| `maxUses` | number | `200` | Batas jumlah akun yang boleh memakai (`0` = tanpa batas) |
+| `uses` | number | `0` | Diisi otomatis, mulai dari 0 |
+| `expiresAt` | timestamp | 31 Des 2027 | Opsional, tanggal kedaluwarsa |
+
+Pengguna menukar kode di layar **Premium → Punya kode promo?**. Satu akun hanya bisa memakai kode yang sama satu kali.
+Perlu deploy ulang fungsi (langkah 2.3) agar fungsi `redeemPromoCode` terpasang.
+
 ## Batasan saat ini
 
 - Jatah 3 identifikasi gratis dihitung di HP (bisa direset dengan menghapus data aplikasi).

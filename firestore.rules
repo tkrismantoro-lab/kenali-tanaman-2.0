@@ -365,6 +365,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Kode promo: dibuat pemilik aplikasi lewat Firebase Console, hanya dibaca Cloud Function redeemPromoCode.
+    match /promoCodes/{code} {
+      allow read, write: if false;
+      match /redemptions/{userId} {
+        allow read, write: if false;
+      }
+    }
+
     // Catatan token pembelian (dipakai Cloud Function untuk mencegah satu pembelian dipakai banyak akun).
     match /purchaseTokens/{tokenId} {
       allow read, write: if false;

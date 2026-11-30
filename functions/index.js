@@ -12,6 +12,9 @@
  * `credits/{uid}.balance` tepat satu kali per token pembelian.
  *
  * useCredit: memotong 1 kredit setelah analisis AI berhasil (untuk pengguna non-premium).
+ *
+ * redeemPromoCode: menukar kode promo (dokumen promoCodes/{KODE} yang dibuat pemilik aplikasi di
+ * Firebase Console) menjadi kredit, satu kali per akun per kode.
  */
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -20,7 +23,7 @@ const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const { google } = require("googleapis");
 const {
-  accountIdFor, tokenKey, evaluateSubscription, evaluateCreditPurchase, CREDIT_PACKS,
+  accountIdFor, tokenKey, evaluateSubscription, evaluateCreditPurchase, normalizePromoCode, promoRejection, CREDIT_PACKS,
 } = require("./entitlement");
 
 admin.initializeApp();
@@ -189,4 +192,35 @@ exports.useCredit = onCall({ enforceAppCheck: true }, async (request) => {
     return current - 1;
   });
   return { balance };
+});
+
+exports.redeemPromoCode = onCall({ enforceAppCheck: true }, async (request) => {
+  const uid = requireUid(request);
+  const code = normalizePromoCode(request.data && request.data.code);
+  if (!code) {
+    throw new HttpsError("invalid-argument", "Format kode promo tidak sah.");
+  }
+  const db = admin.firestore();
+  const promoRef = db.collection("promoCodes").doc(code);
+  const redemptionRef = promoRef.collection("redemptions").doc(uid);
+  const creditRef = db.collection("credits").doc(uid);
+  const now = admin.firestore.FieldValue.serverTimestamp();
+
+  return db.runTransaction(async (tx) => {
+    const promoDoc = await tx.get(promoRef);
+    const redemption = await tx.get(redemptionRef);
+    const creditDoc = await tx.get(creditRef);
+    const promo = promoDoc.exists ? promoDoc.data() : null;
+    const expiresAt = promo && promo.expiresAt && promo.expiresAt.toMillis ? promo.expiresAt.toMillis() : null;
+    const reason = promoRejection(promo && { ...promo, expiresAt }, Date.now());
+    if (reason) throw new HttpsError("failed-precondition", reason);
+    if (redemption.exists) throw new HttpsError("already-exists", "Kode ini sudah pernah Anda pakai.");
+
+    const credits = Math.floor(Number(promo.credits));
+    const balance = ((creditDoc.exists && Number(creditDoc.get("balance"))) || 0) + credits;
+    tx.set(redemptionRef, { credits, redeemedAt: now });
+    tx.update(promoRef, { uses: admin.firestore.FieldValue.increment(1) });
+    tx.set(creditRef, { balance, updatedAt: now }, { merge: true });
+    return { credits, balance };
+  });
 });

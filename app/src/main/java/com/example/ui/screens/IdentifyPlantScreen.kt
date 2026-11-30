@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.MedicalServices
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -441,6 +442,18 @@ fun IdentifyPlantScreen(
                                 Icon(Icons.Rounded.AddCircleOutline, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Simpan ke Kebun Saya")
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { com.example.ui.components.shareIdentificationResult(context, res, bitmap) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("share_identification_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Bagikan Hasil")
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(

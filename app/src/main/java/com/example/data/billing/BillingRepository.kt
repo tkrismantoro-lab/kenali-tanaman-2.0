@@ -231,6 +231,29 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
         }
     }
 
+    /** Menukar kode promo menjadi kredit. Hasilnya dikirim lewat [messages]. */
+    fun redeemPromoCode(code: String) {
+        scope.launch {
+            _busy.value = true
+            try {
+                val data = withContext(Dispatchers.IO) {
+                    val callable = FirebaseFunctions.getInstance(PremiumConfig.FUNCTIONS_REGION)
+                        .getHttpsCallable(PremiumConfig.REDEEM_PROMO_FUNCTION)
+                    Tasks.await(callable.call(hashMapOf("code" to code.trim())), 20, TimeUnit.SECONDS).data as? Map<*, *>
+                }
+                val credits = (data?.get("credits") as? Number)?.toInt() ?: 0
+                val balance = (data?.get("balance") as? Number)?.toInt()
+                _messages.tryEmit("Kode berhasil: +$credits kredit." + (balance?.let { " Saldo sekarang: $it kredit." } ?: ""))
+            } catch (e: Exception) {
+                Log.w(TAG, "redeemPromoCode failed", e)
+                // Pesan dari Cloud Function sudah dalam Bahasa Indonesia (mis. "Kode ini sudah pernah Anda pakai.").
+                _messages.tryEmit((e.cause ?: e).message ?: "Kode promo tidak bisa dipakai.")
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
