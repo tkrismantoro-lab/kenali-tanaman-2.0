@@ -231,6 +231,22 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
         }
     }
 
+    /**
+     * Menghapus akun & semua data di server (Cloud Function deleteAccount).
+     * Mengembalikan null bila berhasil, atau pesan error.
+     */
+    suspend fun deleteAccount(): String? = withContext(Dispatchers.IO) {
+        try {
+            val callable = FirebaseFunctions.getInstance(PremiumConfig.FUNCTIONS_REGION)
+                .getHttpsCallable(PremiumConfig.DELETE_ACCOUNT_FUNCTION)
+            Tasks.await(callable.call(hashMapOf<String, Any>()), 60, TimeUnit.SECONDS)
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "deleteAccount failed", e)
+            (e.cause ?: e).message ?: "Akun belum bisa dihapus. Coba lagi nanti."
+        }
+    }
+
     /** Menukar kode promo menjadi kredit. Hasilnya dikirim lewat [messages]. */
     fun redeemPromoCode(code: String) {
         scope.launch {

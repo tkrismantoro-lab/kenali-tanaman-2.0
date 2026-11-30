@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -579,5 +580,72 @@ fun ProfileAndSettingsScreen(
                 Text(if (isDemoMode) "Keluar dari Mode Demo" else "Keluar Akun Google")
             }
         }
+
+        if (!isDemoMode) {
+            item {
+                DeleteAccountSection(
+                    onDeleted = {
+                        GoogleAuthHelper.signOut(
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onSignOutComplete = onSignedOut
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** Hapus akun & semua data (wajib menurut kebijakan Google Play untuk aplikasi dengan login). */
+@Composable
+private fun DeleteAccountSection(onDeleted: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.material3.TextButton(
+        onClick = { confirm = true },
+        enabled = !working,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+    ) {
+        Text("Hapus akun & semua data", color = MaterialTheme.colorScheme.error)
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+    if (confirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!working) confirm = false },
+            title = { Text("Hapus akun?") },
+            text = {
+                Text(
+                    "Akun Google Anda akan diputus dari aplikasi, dan semua data (Kebun Saya, diagnosis, foto, " +
+                        "jadwal perawatan, saldo kredit) dihapus permanen.\n\nLangganan Premium di Google Play TIDAK " +
+                        "berhenti otomatis. Batalkan dulu di Google Play → Pembayaran & langganan."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    enabled = !working,
+                    onClick = {
+                        working = true
+                        scope.launch {
+                            val failure = com.example.data.billing.BillingRepository.get(context).deleteAccount()
+                            working = false
+                            confirm = false
+                            if (failure == null) onDeleted() else error = failure
+                        }
+                    }
+                ) {
+                    if (working) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Hapus permanen", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(enabled = !working, onClick = { confirm = false }) { Text("Batal") }
+            }
+        )
     }
 }

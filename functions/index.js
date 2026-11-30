@@ -224,3 +224,19 @@ exports.redeemPromoCode = onCall({ enforceAppCheck: true }, async (request) => {
     return { credits, balance };
   });
 });
+
+/**
+ * deleteAccount: menghapus akun dan semua data pengguna (kewajiban Google Play untuk aplikasi
+ * yang memakai login). Langganan Google Play TIDAK ikut berhenti; pengguna diberi tahu untuk
+ * membatalkannya di Google Play.
+ */
+exports.deleteAccount = onCall({ enforceAppCheck: true }, async (request) => {
+  const uid = requireUid(request);
+  const db = admin.firestore();
+  await db.recursiveDelete(db.collection("users").doc(uid));
+  await db.collection("credits").doc(uid).delete();
+  await db.collection("entitlements").doc(uid).delete();
+  await admin.auth().deleteUser(uid);
+  logger.info("account deleted", { uid });
+  return { deleted: true };
+});

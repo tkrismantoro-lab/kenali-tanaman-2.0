@@ -31,6 +31,7 @@ object PremiumConfig {
     const val VERIFY_CREDIT_FUNCTION = "verifyCreditPurchase"
     const val USE_CREDIT_FUNCTION = "useCredit"
     const val REDEEM_PROMO_FUNCTION = "redeemPromoCode"
+    const val DELETE_ACCOUNT_FUNCTION = "deleteAccount"
 
     /** Halaman Google Play untuk mengelola / membatalkan langganan. */
     fun manageSubscriptionUrl(packageName: String) =
