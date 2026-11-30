@@ -26,9 +26,13 @@ class GeminiRestClientTest {
     private val busyResponses = mutableMapOf<String, Int>()
     private var rejectThinking = false
     private var hang = false
+    private val hangModels = mutableSetOf<String>()
     private var server: HttpServer? = null
 
-    private fun client(key: String = "test-key"): GeminiRestClient {
+    private fun client(
+        key: String = "test-key",
+        http: okhttp3.OkHttpClient = okhttp3.OkHttpClient(),
+    ): GeminiRestClient {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         s.createContext("/v1beta/models/") { ex ->
             val path = ex.requestURI.path.removePrefix("/v1beta/models/")
@@ -45,7 +49,7 @@ class GeminiRestClientTest {
             val busyLeft = busyResponses[model] ?: 0
             val thinking = requests.last().third.optJSONObject("generationConfig")?.has("thinkingConfig") == true
             when {
-                hang -> Thread.sleep(10_000)
+                hang || model in hangModels -> Thread.sleep(10_000)
                 f != null -> ex.reply(f.first, f.second)
                 rejectThinking && thinking -> ex.reply(
                     400,
@@ -70,6 +74,7 @@ class GeminiRestClientTest {
                 else -> ex.reply(200, answer("""{"common_name":"Cabai"}""", withThought = true))
             }
         }
+        s.executor = java.util.concurrent.Executors.newCachedThreadPool() // satu model macet tidak menahan yang lain
         s.start()
         server = s
         return GeminiRestClient(
@@ -79,7 +84,8 @@ class GeminiRestClientTest {
             androidCertSha1 = "ABCDEF",
             models = listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL),
             baseUrl = "http://127.0.0.1:${s.address.port}/v1beta",
-            retryDelaysMs = listOf(10L, 10L),
+            retryDelaysMs = listOf(10L),
+            http = http,
         )
     }
 
@@ -161,13 +167,15 @@ class GeminiRestClientTest {
         busyResponses[GeminiRestClient.PRIMARY_MODEL] = -1 // selalu sibuk
         client.generate(listOf(GeminiPart.Text("b")))
         assertEquals(
-            listOf(
-                GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.PRIMARY_MODEL,
-                GeminiRestClient.FALLBACK_MODEL,
-            ),
+            listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL),
             requests.map { it.first.substringBefore(':') },
         )
         assertEquals(GeminiRestClient.FALLBACK_MODEL, client.activeModel)
+
+        // Model yang baru sibuk diistirahatkan: permintaan berikutnya langsung ke model cadangan.
+        requests.clear()
+        client.generate(listOf(GeminiPart.Text("c")))
+        assertEquals(listOf(GeminiRestClient.FALLBACK_MODEL), requests.map { it.first.substringBefore(':') })
     }
 
     @Test
@@ -181,7 +189,7 @@ class GeminiRestClientTest {
         } catch (e: GeminiApiException) {
             assertEquals(503, e.status)
         }
-        assertEquals(6, requests.size)
+        assertEquals(4, requests.size)
     }
 
     @Test
@@ -193,6 +201,20 @@ class GeminiRestClientTest {
         assertEquals(
             listOf(true, false, false),
             requests.map { it.third.optJSONObject("generationConfig")?.has("thinkingConfig") == true },
+        )
+    }
+
+    @Test
+    fun switchesModelWhenOneHangs() = runBlocking {
+        availableModels = setOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL)
+        hangModels += GeminiRestClient.PRIMARY_MODEL
+        val http = okhttp3.OkHttpClient.Builder().callTimeout(1, java.util.concurrent.TimeUnit.SECONDS).build()
+        val client = client(http = http)
+        assertEquals("""{"common_name":"Cabai"}""", client.generate(listOf(GeminiPart.Text("a"))))
+        assertEquals(GeminiRestClient.FALLBACK_MODEL, client.activeModel)
+        assertEquals(
+            listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL),
+            requests.map { it.first.substringBefore(':') },
         )
     }
 

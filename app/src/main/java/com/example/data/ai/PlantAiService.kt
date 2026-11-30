@@ -508,7 +508,7 @@ When the available information is insufficient, explain what additional informat
         val detail = e.message.orEmpty()
         return when {
             e.apiStatus == "NO_API_KEY" -> detail
-            e.status == 0 && (detail.contains("timeout", ignoreCase = true) || detail.contains("timed out", ignoreCase = true)) ->
+            e.isTimeout ->
                 "Server AI terlalu lama menjawab. Coba lagi dengan foto yang lebih jelas, atau tunggu sebentar. ($detail)"
             e.status == 0 -> "Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda. ($detail)"
             detail.contains("App Check", ignoreCase = true) ->

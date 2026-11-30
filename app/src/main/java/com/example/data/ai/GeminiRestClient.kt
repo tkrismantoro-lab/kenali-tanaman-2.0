@@ -27,7 +27,11 @@ class GeminiApiException(
     val apiStatus: String,
     message: String,
     cause: Throwable? = null,
-) : Exception(message, cause)
+) : Exception(message, cause) {
+    /** Server tidak menjawab sampai batas waktu (bukan masalah koneksi HP). */
+    val isTimeout: Boolean
+        get() = status == 0 && cause is java.io.InterruptedIOException
+}
 
 /** Satu bagian isi permintaan: teks atau gambar (base64). */
 sealed interface GeminiPart {
@@ -43,8 +47,10 @@ sealed interface GeminiPart {
  * Header X-Android-Package dan X-Android-Cert dikirim supaya API key bisa dibatasi ke aplikasi
  * ini (pembatasan "Android apps" di Google Cloud Console).
  *
- * Bila server sibuk (HTTP 500/502/503/504) permintaan diulang beberapa kali dengan jeda, lalu
- * dialihkan ke model berikutnya di [models]. Model yang menjawab 404 dilewati seterusnya.
+ * Bila server sibuk (HTTP 500/502/503/504) permintaan diulang sekali dengan jeda, lalu dialihkan
+ * ke model berikutnya di [models]; begitu juga bila model tidak menjawab sampai batas waktu.
+ * Model yang sibuk/macet ditaruh di urutan belakang selama [cooldownMs]. Model yang menjawab 404
+ * dilewati seterusnya.
  */
 class GeminiRestClient(
     private val apiKeyProvider: () -> String,
@@ -55,7 +61,8 @@ class GeminiRestClient(
     private val models: List<String> = DEFAULT_MODELS,
     private val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta",
     private val http: OkHttpClient = defaultHttpClient(),
-    private val retryDelaysMs: List<Long> = listOf(1_500L, 4_000L),
+    private val retryDelaysMs: List<Long> = listOf(1_500L),
+    private val cooldownMs: Long = 5 * 60_000L,
 ) {
     /** Model yang terakhir berhasil menjawab. */
     @Volatile
@@ -64,6 +71,17 @@ class GeminiRestClient(
 
     /** Model yang dijawab 404 (tidak ada untuk API key ini); tidak dicoba lagi. */
     private val missingModels = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Model yang baru saja sibuk/macet -> waktu (ms) sampai boleh didahulukan lagi. */
+    private val coolingUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Urutan model untuk permintaan ini: yang sedang "istirahat" dipindah ke belakang. */
+    private fun modelOrder(): List<String> {
+        val now = System.currentTimeMillis()
+        val (cooling, ready) = models.filterNot { it in missingModels }
+            .partition { (coolingUntil[it] ?: 0L) > now }
+        return ready + cooling
+    }
 
     /** Dimatikan otomatis bila server menolak pengaturan thinkingConfig. */
     @Volatile
@@ -167,8 +185,7 @@ class GeminiRestClient(
 
     private suspend inline fun <T> withModelFallback(call: (model: String) -> T): T {
         var lastError: GeminiApiException? = null
-        for (model in models) {
-            if (model in missingModels) continue
+        for (model in modelOrder()) {
             var attempt = 0
             while (true) {
                 try {
@@ -180,8 +197,15 @@ class GeminiRestClient(
                             missingModels += model
                             break
                         }
+                        e.isTimeout -> {
+                            coolingUntil[model] = System.currentTimeMillis() + cooldownMs
+                            break // model macet: langsung ganti ke model berikutnya
+                        }
                         e.status in RETRYABLE -> {
-                            if (attempt >= retryDelaysMs.size) break // ganti ke model berikutnya
+                            if (attempt >= retryDelaysMs.size) {
+                                coolingUntil[model] = System.currentTimeMillis() + cooldownMs
+                                break // ganti ke model berikutnya
+                            }
                             delay(retryDelaysMs[attempt])
                             attempt++
                         }
@@ -239,13 +263,14 @@ class GeminiRestClient(
     }
 
     companion object {
-        const val PRIMARY_MODEL = "gemini-3.8-flash"
+        /** Model stabil yang cepat dan akurat untuk identifikasi foto (diuji 30 Nov 2026: 4-5 detik). */
+        const val PRIMARY_MODEL = "gemini-3.6-flash"
 
-        /** Alias Google yang selalu menunjuk ke Gemini Flash terbaru. */
-        const val FALLBACK_MODEL = "gemini-flash-latest"
+        /** Model terbaru; sering penuh ("high demand") sehingga hanya jadi cadangan. */
+        const val FALLBACK_MODEL = "gemini-3.8-flash"
 
-        /** Urutan model yang dicoba; model berikutnya dipakai bila sebelumnya penuh atau tidak ada. */
-        val DEFAULT_MODELS = listOf(PRIMARY_MODEL, FALLBACK_MODEL, "gemini-3.6-flash", "gemini-3.5-flash-lite")
+        /** Urutan model yang dicoba; model berikutnya dipakai bila sebelumnya penuh, macet, atau tidak ada. */
+        val DEFAULT_MODELS = listOf(PRIMARY_MODEL, FALLBACK_MODEL, "gemini-3.5-flash-lite")
 
         private val RETRYABLE = setOf(500, 502, 503, 504)
 
@@ -253,9 +278,9 @@ class GeminiRestClient(
 
         private fun defaultHttpClient() = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(90, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(110, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(45, TimeUnit.SECONDS)
+            .callTimeout(50, TimeUnit.SECONDS)
             .build()
 
         /** Teks jawaban: candidates[0].content.parts[].text, tanpa bagian "thought". */
