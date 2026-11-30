@@ -42,6 +42,10 @@ data class PlanOption(
     val periodLabel: String,
     /** Lama masa coba gratis dalam hari, bila ditawarkan ke akun ini. */
     val trialDays: Int?,
+    /** Harga berulang dalam mikro (1 rupiah = 1.000.000), untuk menghitung harga per bulan & hemat. */
+    val priceMicros: Long = 0L,
+    /** Kode mata uang, mis. "IDR". */
+    val currencyCode: String = "IDR",
     internal val productDetails: ProductDetails,
 )
 
@@ -451,6 +455,8 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
                     price = recurring.getFormattedPrice(),
                     periodLabel = periodLabel(recurring.getBillingPeriod()),
                     trialDays = trialPhase?.let { isoPeriodDays(it.getBillingPeriod()) },
+                    priceMicros = recurring.getPriceAmountMicros(),
+                    currencyCode = recurring.getPriceCurrencyCode(),
                     productDetails = details,
                 )
             }.sortedBy { if (it.basePlanId == PremiumConfig.BASE_PLAN_MONTHLY) 0 else 1 }
