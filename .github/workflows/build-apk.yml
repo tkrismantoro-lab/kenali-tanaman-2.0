@@ -51,7 +51,38 @@ jobs:
           grep -q '"package_name": "id.kenalitanaman.app"' app/google-services.json
 
       - name: Build Debug APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
         run: ./gradlew assembleDebug --stacktrace
+
+      # --- Build rilis untuk Google Play (AAB), hanya bila kunci upload sudah disimpan di Secrets ---
+      - name: Build Release AAB untuk Google Play
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "::notice::Secret UPLOAD_KEYSTORE_BASE64 belum diisi; build AAB dilewati."
+            exit 0
+          fi
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+          ./gradlew bundleRelease --stacktrace
+          mkdir -p release-out
+          cp app/build/outputs/bundle/release/app-release.aab "release-out/kenali-tanaman-1.0.${{ github.run_number }}.aab"
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Upload AAB (untuk diunggah ke Play Console)
+        if: hashFiles('release-out/*.aab') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: kenali-tanaman-play-aab
+          path: release-out/*.aab
+          retention-days: 30
 
       - name: Rename File APK
         run: |

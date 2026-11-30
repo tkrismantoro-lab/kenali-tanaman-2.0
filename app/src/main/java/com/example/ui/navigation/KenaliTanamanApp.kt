@@ -3,6 +3,7 @@ package com.example.ui.navigation
 import android.app.Application
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -53,6 +54,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.data.billing.BillingRepository
+import com.example.data.billing.FreeQuota
+import com.example.data.billing.PremiumConfig
+import com.example.data.billing.PremiumStatus
+import com.example.data.billing.PremiumStatusSource
 import com.example.data.firebase.DemoGardenRepository
 import com.example.data.firebase.FirestoreGardenRepository
 import com.example.data.firebase.GoogleAuthHelper
@@ -75,6 +81,8 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PhotoComparisonScreen
 import com.example.ui.screens.PlantDoctorScreen
 import com.example.ui.screens.PlantProfileScreen
+import com.example.ui.screens.PremiumPaywallScreen
+import com.example.ui.screens.PremiumStatusBanner
 import com.example.ui.screens.ProfileAndSettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.TreatmentTrackingScreen
@@ -104,6 +112,7 @@ private object Routes {
     const val CALENDAR = "calendar"
     const val ARTICLE = "article/{problemId}"
     const val ASK_AI = "ask_ai?prompt={prompt}"
+    const val PREMIUM = "premium?reason={reason}"
 }
 
 private data class NavTab(
@@ -313,6 +322,40 @@ private fun MainScaffoldWithNav(
     val preferredMethod = CultivationMethod.fromKey(snapshot.profile?.preferredMethod)
     val showTopLevelNav = currentRoute in mainTabs.map { it.route }
 
+    // --- Premium: status dari Firestore (ditulis Cloud Function), jatah gratis harian di HP ---
+    val appContext = LocalContext.current.applicationContext
+    val premiumFlow = remember(currentUserId, isDemoMode) {
+        PremiumStatusSource.observe(
+            FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id)),
+            currentUserId,
+            isDemoMode,
+        )
+    }
+    val premium by premiumFlow.collectAsStateWithLifecycle(initialValue = PremiumStatus())
+    val freeQuota = remember(currentUserId) { FreeQuota(appContext, currentUserId) }
+    val freeRemaining by freeQuota.remaining.collectAsStateWithLifecycle()
+    LaunchedEffect(currentUserId, isDemoMode) {
+        // Sinkronkan langganan yang dibeli sebelumnya (mis. di HP lain atau sebelum install ulang).
+        if (!isDemoMode) BillingRepository.get(appContext).restorePurchases(currentUserId, announce = false)
+    }
+    val openPremium: (String?) -> Unit = { reason ->
+        navController.navigate("premium" + (reason?.let { "?reason=${Uri.encode(it)}" } ?: ""))
+    }
+    val premiumGate: @Composable (content: @Composable () -> Unit) -> Unit = { content ->
+        when {
+            premium.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            premium.isPremium -> content()
+            else -> PremiumPaywallScreen(
+                premium = premium,
+                currentUserId = currentUserId,
+                isDemoMode = isDemoMode,
+                reason = "Fitur ini khusus untuk pelanggan Premium.",
+                onSignInWithGoogle = onSwitchFromDemoToGoogle,
+                onBack = { navController.popBackStack() },
+            )
+        }
+    }
+
     LaunchedEffect(snackbarMessage) {
         if (!snackbarMessage.isNullOrBlank()) {
             snackbarHostState.showSnackbar(snackbarMessage)
@@ -432,12 +475,31 @@ private fun MainScaffoldWithNav(
                         }
 
                         composable(Routes.IDENTIFY) {
+                          Column(Modifier.fillMaxSize()) {
+                            PremiumStatusBanner(
+                                premium = premium,
+                                freeRemaining = if (premium.isPremium) null else freeRemaining,
+                                onOpenPremium = { openPremium(null) },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                            Box(Modifier.weight(1f)) {
                             IdentifyPlantScreen(
                                 bitmap = identBitmap,
                                 identState = identState,
                                 preferredMethod = preferredMethod,
                                 onBitmapSelected = { aiViewModel.setIdentificationBitmap(it) },
-                                onAnalyzeClick = { aiViewModel.analyzePlantPhoto(it) },
+                                onAnalyzeClick = { bmp ->
+                                    freeQuota.refresh()
+                                    if (premium.isPremium || freeQuota.remaining.value > 0) {
+                                        // Jatah gratis hanya berkurang bila identifikasi berhasil.
+                                        aiViewModel.analyzePlantPhoto(bmp) { if (!premium.isPremium) freeQuota.consume() }
+                                    } else {
+                                        openPremium(
+                                            "Jatah ${PremiumConfig.FREE_IDENTIFICATIONS_PER_DAY} identifikasi gratis hari ini sudah habis. " +
+                                                "Berlangganan Premium untuk identifikasi tanpa batas, atau coba lagi besok.",
+                                        )
+                                    }
+                                },
                                 onResetClick = { aiViewModel.resetIdentification() },
                                 onStartGuide = { cropId ->
                                     navController.navigate("method_select/$cropId/none")
@@ -465,6 +527,8 @@ private fun MainScaffoldWithNav(
                                     )
                                 }
                             )
+                            }
+                          }
                         }
 
                         composable(Routes.KNOWLEDGE) {
@@ -479,6 +543,14 @@ private fun MainScaffoldWithNav(
                         }
 
                         composable(Routes.PROFILE) {
+                          Column(Modifier.fillMaxSize()) {
+                            PremiumStatusBanner(
+                                premium = premium,
+                                freeRemaining = null,
+                                onOpenPremium = { openPremium(null) },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                            Box(Modifier.weight(1f)) {
                             ProfileAndSettingsScreen(
                                 profile = snapshot.profile,
                                 userEmail = userEmail,
@@ -497,6 +569,8 @@ private fun MainScaffoldWithNav(
                                 onSignedInFromDemo = onSwitchFromDemoToGoogle,
                                 onSignedOut = onSignOutComplete
                             )
+                            }
+                          }
                         }
 
                         composable(
@@ -632,6 +706,7 @@ private fun MainScaffoldWithNav(
                                 navArgument("sci") { type = NavType.StringType; nullable = true; defaultValue = null }
                             )
                         ) { entry ->
+                          premiumGate {
                             PlantDoctorScreen(
                                 plants = snapshot.plants,
                                 initialPlantId = entry.arguments?.getString("plantId"),
@@ -650,6 +725,7 @@ private fun MainScaffoldWithNav(
                                 onReset = { aiViewModel.resetDiagnosis() },
                                 onBack = { navController.popBackStack() }
                             )
+                          }
                         }
 
                         composable(
@@ -690,6 +766,7 @@ private fun MainScaffoldWithNav(
                         }
 
                         composable(Routes.COMPARE_PHOTOS) {
+                          premiumGate {
                             PhotoComparisonScreen(
                                 photos = snapshot.growthPhotos,
                                 compareState = compareState,
@@ -698,6 +775,7 @@ private fun MainScaffoldWithNav(
                                 },
                                 onBack = { navController.popBackStack() }
                             )
+                          }
                         }
 
                         composable(Routes.CALENDAR) {
@@ -734,6 +812,7 @@ private fun MainScaffoldWithNav(
                                 navArgument("prompt") { type = NavType.StringType; nullable = true; defaultValue = null }
                             )
                         ) { entry ->
+                          premiumGate {
                             AskPlantAiScreen(
                                 plants = snapshot.plants,
                                 messages = chatMessages,
@@ -743,6 +822,23 @@ private fun MainScaffoldWithNav(
                                 onSendMessage = { q, ctx -> aiViewModel.sendChatMessage(q, ctx) },
                                 onResetChat = { aiViewModel.resetChat() },
                                 onBack = { navController.popBackStack() }
+                            )
+                          }
+                        }
+
+                        composable(
+                            route = Routes.PREMIUM,
+                            arguments = listOf(
+                                navArgument("reason") { type = NavType.StringType; nullable = true; defaultValue = null }
+                            )
+                        ) { entry ->
+                            PremiumPaywallScreen(
+                                premium = premium,
+                                currentUserId = currentUserId,
+                                isDemoMode = isDemoMode,
+                                reason = entry.arguments?.getString("reason"),
+                                onSignInWithGoogle = onSwitchFromDemoToGoogle,
+                                onBack = { navController.popBackStack() },
                             )
                         }
                     }

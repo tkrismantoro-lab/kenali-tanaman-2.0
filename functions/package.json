@@ -1,0 +1,17 @@
+{
+  "name": "kenali-tanaman-functions",
+  "description": "Pemeriksaan langganan Google Play untuk Kenali Tanaman",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0",
+    "googleapis": "^144.0.0"
+  }
+}

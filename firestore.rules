@@ -351,5 +351,17 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(photoId);
       }
     }
+
+    // Hak akses premium: hanya ditulis oleh Cloud Function verifyPlaySubscription
+    // setelah diperiksa ke Google Play. Pemilik akun hanya boleh membaca miliknya sendiri.
+    match /entitlements/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    // Catatan token pembelian (dipakai Cloud Function untuk mencegah satu pembelian dipakai banyak akun).
+    match /purchaseTokens/{tokenId} {
+      allow read, write: if false;
+    }
   }
 }

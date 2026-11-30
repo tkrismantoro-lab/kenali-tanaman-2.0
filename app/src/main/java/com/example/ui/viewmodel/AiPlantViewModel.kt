@@ -59,13 +59,15 @@ class AiPlantViewModel(
         _identificationState.value = null
     }
 
-    fun analyzePlantPhoto(bitmap: Bitmap) {
+    /** [onSuccess] dipanggil sekali bila identifikasi berhasil (mis. untuk mengurangi jatah gratis). */
+    fun analyzePlantPhoto(bitmap: Bitmap, onSuccess: () -> Unit = {}) {
         _identificationBitmap.value = bitmap
         _identificationState.value = UiState.Loading
         viewModelScope.launch {
             aiService.identifyPlant(bitmap)
                 .onSuccess { result ->
                     _identificationState.value = UiState.Success(result)
+                    onSuccess()
                 }
                 .onFailure { error ->
                     _identificationState.value = UiState.Error(
