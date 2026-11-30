@@ -332,14 +332,14 @@ private fun MainScaffoldWithNav(
         )
     }
     val premium by premiumFlow.collectAsStateWithLifecycle(initialValue = PremiumStatus())
+    val billing = remember { BillingRepository.get(appContext) }
+    val scope = rememberCoroutineScope()
     val freeQuota = remember(currentUserId) { FreeQuota(appContext, currentUserId) }
     val freeRemaining by freeQuota.remaining.collectAsStateWithLifecycle()
     LaunchedEffect(currentUserId, isDemoMode) {
         // Sinkronkan langganan yang dibeli sebelumnya (mis. di HP lain atau sebelum install ulang).
         if (!isDemoMode) billing.restorePurchases(currentUserId, announce = false)
     }
-    val billing = remember { BillingRepository.get(appContext) }
-    val scope = rememberCoroutineScope()
     val openPremium: (String?) -> Unit = { reason ->
         navController.navigate("premium" + (reason?.let { "?reason=${Uri.encode(it)}" } ?: ""))
     }
