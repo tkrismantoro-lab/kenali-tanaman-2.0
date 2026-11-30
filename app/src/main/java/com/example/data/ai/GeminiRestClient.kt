@@ -63,6 +63,8 @@ class GeminiRestClient(
     private val http: OkHttpClient = defaultHttpClient(),
     private val retryDelaysMs: List<Long> = listOf(1_500L),
     private val cooldownMs: Long = 5 * 60_000L,
+    /** Batas waktu satu model untuk satu jawaban; lewat dari ini langsung dicoba model berikutnya. */
+    private val perModelTimeoutMs: Long = 20_000L,
 ) {
     /** Model yang terakhir berhasil menjawab. */
     @Volatile
@@ -85,7 +87,7 @@ class GeminiRestClient(
 
     /** Dimatikan otomatis bila server menolak pengaturan thinkingConfig. */
     @Volatile
-    private var useLowThinking = true
+    private var useThinkingConfig = true
 
     suspend fun generate(
         parts: List<GeminiPart>,
@@ -96,10 +98,10 @@ class GeminiRestClient(
         try {
             generateOnce(parts, systemInstruction, responseSchema, jsonOutput)
         } catch (e: GeminiApiException) {
-            if (!useLowThinking || e.status != 400 || !e.message.orEmpty().contains("thinking", ignoreCase = true)) {
+            if (!useThinkingConfig || e.status != 400 || !e.message.orEmpty().contains("thinking", ignoreCase = true)) {
                 throw e
             }
-            useLowThinking = false
+            useThinkingConfig = false
             generateOnce(parts, systemInstruction, responseSchema, jsonOutput)
         }
     }
@@ -112,7 +114,7 @@ class GeminiRestClient(
     ): String {
         val body = buildRequest(parts, systemInstruction, responseSchema, jsonOutput).toString()
         return withModelFallback { model ->
-            execute(request("$model:generateContent", body)).use { response ->
+            execute(request("$model:generateContent", body), perModelTimeoutMs).use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw errorFrom(response.code, text)
                 extractText(JSONObject(text))
@@ -177,8 +179,9 @@ class GeminiRestClient(
             config.put("responseMimeType", "application/json")
             if (responseSchema != null) config.put("responseSchema", responseSchema)
         }
-        // Berpikir secukupnya: jawaban jauh lebih cepat untuk identifikasi foto biasa.
-        if (useLowThinking) config.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+        // Berpikir seminimal mungkin. Uji 30 Nov 2026 (gemini-3.6-flash, foto tanaman): "minimal" menjawab
+        // dalam 3-4 detik dengan hasil sama akuratnya, sedangkan "low" kadang macet sampai 60 detik.
+        if (useThinkingConfig) config.put("thinkingConfig", JSONObject().put("thinkingLevel", THINKING_LEVEL))
         if (config.length() > 0) root.put("generationConfig", config)
         return root
     }
@@ -237,8 +240,9 @@ class GeminiRestClient(
     }
 
     /** Menjalankan permintaan; dibatalkan seketika bila coroutine dibatalkan (mis. batas waktu habis). */
-    private suspend fun execute(request: Request): Response = suspendCancellableCoroutine { cont ->
+    private suspend fun execute(request: Request, timeoutMs: Long? = null): Response = suspendCancellableCoroutine { cont ->
         val call = http.newCall(request)
+        if (timeoutMs != null) call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(
             object : Callback {
@@ -270,7 +274,12 @@ class GeminiRestClient(
         const val FALLBACK_MODEL = "gemini-3.8-flash"
 
         /** Urutan model yang dicoba; model berikutnya dipakai bila sebelumnya penuh, macet, atau tidak ada. */
-        val DEFAULT_MODELS = listOf(PRIMARY_MODEL, FALLBACK_MODEL, "gemini-3.5-flash-lite")
+        val DEFAULT_MODELS = listOf(PRIMARY_MODEL, LITE_MODEL, FALLBACK_MODEL)
+
+        /** Model ringan: sekitar 2 detik, cadangan pertama bila model utama lambat. */
+        const val LITE_MODEL = "gemini-3.5-flash-lite"
+
+        private const val THINKING_LEVEL = "minimal"
 
         private val RETRYABLE = setOf(500, 502, 503, 504)
 

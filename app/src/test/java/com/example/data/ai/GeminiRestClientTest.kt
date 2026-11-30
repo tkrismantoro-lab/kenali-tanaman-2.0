@@ -32,6 +32,7 @@ class GeminiRestClientTest {
     private fun client(
         key: String = "test-key",
         http: okhttp3.OkHttpClient = okhttp3.OkHttpClient(),
+        perModelTimeoutMs: Long = 20_000L,
     ): GeminiRestClient {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         s.createContext("/v1beta/models/") { ex ->
@@ -86,6 +87,7 @@ class GeminiRestClientTest {
             baseUrl = "http://127.0.0.1:${s.address.port}/v1beta",
             retryDelaysMs = listOf(10L),
             http = http,
+            perModelTimeoutMs = perModelTimeoutMs,
         )
     }
 
@@ -138,7 +140,7 @@ class GeminiRestClientTest {
         assertEquals("Kamu ahli botani", body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text"))
         assertEquals("application/json", body.getJSONObject("generationConfig").getString("responseMimeType"))
         assertEquals("OBJECT", body.getJSONObject("generationConfig").getJSONObject("responseSchema").getString("type"))
-        assertEquals("low", body.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+        assertEquals("minimal", body.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
     }
 
     @Test
@@ -208,8 +210,7 @@ class GeminiRestClientTest {
     fun switchesModelWhenOneHangs() = runBlocking {
         availableModels = setOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL)
         hangModels += GeminiRestClient.PRIMARY_MODEL
-        val http = okhttp3.OkHttpClient.Builder().callTimeout(1, java.util.concurrent.TimeUnit.SECONDS).build()
-        val client = client(http = http)
+        val client = client(perModelTimeoutMs = 1_000L)
         assertEquals("""{"common_name":"Cabai"}""", client.generate(listOf(GeminiPart.Text("a"))))
         assertEquals(GeminiRestClient.FALLBACK_MODEL, client.activeModel)
         assertEquals(
