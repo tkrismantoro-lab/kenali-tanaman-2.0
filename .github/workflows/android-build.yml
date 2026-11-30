@@ -1,10 +1,8 @@
 name: Build Signed Android APK
 
+# Hanya dijalankan manual: workflow ini membutuhkan app/google-services.json asli dari Firebase,
+# yang belum ada di repo. APK otomatis dibuat oleh build-apk.yml.
 on:
-  push:
-    branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
