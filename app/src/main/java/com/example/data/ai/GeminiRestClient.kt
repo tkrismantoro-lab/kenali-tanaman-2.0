@@ -2,11 +2,17 @@ package com.example.data.ai
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -36,19 +42,30 @@ sealed interface GeminiPart {
  *
  * Header X-Android-Package dan X-Android-Cert dikirim supaya API key bisa dibatasi ke aplikasi
  * ini (pembatasan "Android apps" di Google Cloud Console).
+ *
+ * Bila server sibuk (HTTP 500/502/503/504) permintaan diulang beberapa kali dengan jeda, lalu
+ * dialihkan ke model berikutnya di [models]. Model yang menjawab 404 dilewati seterusnya.
  */
 class GeminiRestClient(
     private val apiKeyProvider: () -> String,
     private val androidPackage: String? = null,
     private val androidCertSha1: String? = null,
-    private val models: List<String> = listOf(PRIMARY_MODEL, FALLBACK_MODEL),
+    private val models: List<String> = DEFAULT_MODELS,
     private val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta",
     private val http: OkHttpClient = defaultHttpClient(),
+    private val retryDelaysMs: List<Long> = listOf(1_500L, 4_000L),
 ) {
-    /** Model yang terakhir berhasil; model berikutnya di [models] dicoba bila server menjawab 404. */
+    /** Model yang terakhir berhasil menjawab. */
     @Volatile
     var activeModel: String = models.first()
         private set
+
+    /** Model yang dijawab 404 (tidak ada untuk API key ini); tidak dicoba lagi. */
+    private val missingModels = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Dimatikan otomatis bila server menolak pengaturan thinkingConfig. */
+    @Volatile
+    private var useLowThinking = true
 
     suspend fun generate(
         parts: List<GeminiPart>,
@@ -56,8 +73,25 @@ class GeminiRestClient(
         responseSchema: JSONObject? = null,
         jsonOutput: Boolean = responseSchema != null,
     ): String = withContext(Dispatchers.IO) {
+        try {
+            generateOnce(parts, systemInstruction, responseSchema, jsonOutput)
+        } catch (e: GeminiApiException) {
+            if (!useLowThinking || e.status != 400 || !e.message.orEmpty().contains("thinking", ignoreCase = true)) {
+                throw e
+            }
+            useLowThinking = false
+            generateOnce(parts, systemInstruction, responseSchema, jsonOutput)
+        }
+    }
+
+    private suspend fun generateOnce(
+        parts: List<GeminiPart>,
+        systemInstruction: String?,
+        responseSchema: JSONObject?,
+        jsonOutput: Boolean,
+    ): String {
         val body = buildRequest(parts, systemInstruction, responseSchema, jsonOutput).toString()
-        withModelFallback { model ->
+        return withModelFallback { model ->
             execute(request("$model:generateContent", body)).use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw errorFrom(response.code, text)
@@ -118,23 +152,40 @@ class GeminiRestClient(
                 JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction))),
             )
         }
+        val config = JSONObject()
         if (jsonOutput) {
-            val config = JSONObject().put("responseMimeType", "application/json")
+            config.put("responseMimeType", "application/json")
             if (responseSchema != null) config.put("responseSchema", responseSchema)
-            root.put("generationConfig", config)
         }
+        // Berpikir secukupnya: jawaban jauh lebih cepat untuk identifikasi foto biasa.
+        if (useLowThinking) config.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+        if (config.length() > 0) root.put("generationConfig", config)
         return root
     }
 
-    private inline fun <T> withModelFallback(call: (model: String) -> T): T {
-        val start = models.indexOf(activeModel).coerceAtLeast(0)
+    private suspend inline fun <T> withModelFallback(call: (model: String) -> T): T {
         var lastError: GeminiApiException? = null
-        for (model in models.drop(start)) {
-            try {
-                return call(model).also { activeModel = model }
-            } catch (e: GeminiApiException) {
-                if (e.status != 404) throw e
-                lastError = e
+        for (model in models) {
+            if (model in missingModels) continue
+            var attempt = 0
+            while (true) {
+                try {
+                    return call(model).also { activeModel = model }
+                } catch (e: GeminiApiException) {
+                    lastError = e
+                    when {
+                        e.status == 404 -> {
+                            missingModels += model
+                            break
+                        }
+                        e.status in RETRYABLE -> {
+                            if (attempt >= retryDelaysMs.size) break // ganti ke model berikutnya
+                            delay(retryDelaysMs[attempt])
+                            attempt++
+                        }
+                        else -> throw e
+                    }
+                }
             }
         }
         throw lastError ?: GeminiApiException(404, "NOT_FOUND", "Model Gemini tidak ditemukan.")
@@ -158,10 +209,25 @@ class GeminiRestClient(
         return builder.build()
     }
 
-    private fun execute(request: Request): Response = try {
-        http.newCall(request).execute()
-    } catch (e: IOException) {
-        throw GeminiApiException(0, "NETWORK", "Tidak dapat terhubung ke server AI: ${e.message}", e)
+    /** Menjalankan permintaan; dibatalkan seketika bila coroutine dibatalkan (mis. batas waktu habis). */
+    private suspend fun execute(request: Request): Response = suspendCancellableCoroutine { cont ->
+        val call = http.newCall(request)
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(
+            object : Callback {
+                override fun onResponse(call: Call, response: Response) {
+                    cont.resume(response) { _, value, _ -> value.close() }
+                }
+
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) {
+                        cont.resumeWithException(
+                            GeminiApiException(0, "NETWORK", "Tidak dapat terhubung ke server AI: ${e.message}", e),
+                        )
+                    }
+                }
+            },
+        )
     }
 
     companion object {
@@ -170,12 +236,18 @@ class GeminiRestClient(
         /** Alias Google yang selalu menunjuk ke Gemini Flash terbaru. */
         const val FALLBACK_MODEL = "gemini-flash-latest"
 
+        /** Urutan model yang dicoba; model berikutnya dipakai bila sebelumnya penuh atau tidak ada. */
+        val DEFAULT_MODELS = listOf(PRIMARY_MODEL, FALLBACK_MODEL, "gemini-3.6-flash", "gemini-3.5-flash-lite")
+
+        private val RETRYABLE = setOf(500, 502, 503, 504)
+
         private val JSON = "application/json; charset=utf-8".toMediaType()
 
         private fun defaultHttpClient() = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(90, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(75, TimeUnit.SECONDS)
             .build()
 
         /** Teks jawaban: candidates[0].content.parts[].text, tanpa bagian "thought". */

@@ -23,6 +23,9 @@ class GeminiRestClientTest {
     private val requests = mutableListOf<Triple<String, Map<String, String>, JSONObject>>()
     private var availableModels = setOf(GeminiRestClient.PRIMARY_MODEL)
     private var forced: Pair<Int, String>? = null
+    private val busyResponses = mutableMapOf<String, Int>()
+    private var rejectThinking = false
+    private var hang = false
     private var server: HttpServer? = null
 
     private fun client(key: String = "test-key"): GeminiRestClient {
@@ -37,8 +40,22 @@ class GeminiRestClientTest {
             requests.add(Triple(path + (ex.requestURI.query?.let { "?$it" } ?: ""), headers, JSONObject(String(ex.requestBody.readBytes()))))
             val model = path.substringBefore(':')
             val f = forced
+            val busyLeft = busyResponses[model] ?: 0
+            val thinking = requests.last().third.optJSONObject("generationConfig")?.has("thinkingConfig") == true
             when {
+                hang -> Thread.sleep(10_000)
                 f != null -> ex.reply(f.first, f.second)
+                rejectThinking && thinking -> ex.reply(
+                    400,
+                    """{"error":{"code":400,"message":"Unknown name \"thinkingConfig\"","status":"INVALID_ARGUMENT"}}""",
+                )
+                busyLeft != 0 -> {
+                    if (busyLeft > 0) busyResponses[model] = busyLeft - 1
+                    ex.reply(
+                        503,
+                        """{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}""",
+                    )
+                }
                 model !in availableModels -> ex.reply(
                     404,
                     """{"error":{"code":404,"message":"models/$model is not found","status":"NOT_FOUND"}}""",
@@ -57,7 +74,9 @@ class GeminiRestClientTest {
             apiKeyProvider = { key },
             androidPackage = "com.aistudio.kenalitanaman.kxmpzq",
             androidCertSha1 = "ABCDEF",
+            models = listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL),
             baseUrl = "http://127.0.0.1:${s.address.port}/v1beta",
+            retryDelaysMs = listOf(10L, 10L),
         )
     }
 
@@ -108,6 +127,7 @@ class GeminiRestClientTest {
         assertEquals("Kamu ahli botani", body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text"))
         assertEquals("application/json", body.getJSONObject("generationConfig").getString("responseMimeType"))
         assertEquals("OBJECT", body.getJSONObject("generationConfig").getJSONObject("responseSchema").getString("type"))
+        assertEquals("low", body.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
     }
 
     @Test
@@ -121,7 +141,64 @@ class GeminiRestClientTest {
             listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL, GeminiRestClient.FALLBACK_MODEL),
             requests.map { it.first.substringBefore(':') },
         )
-        assertFalse(requests.first().third.has("generationConfig"))
+        assertFalse(requests.first().third.getJSONObject("generationConfig").has("responseMimeType"))
+    }
+
+    @Test
+    fun retriesWhenBusyThenSwitchesModel() = runBlocking {
+        availableModels = setOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL)
+        busyResponses[GeminiRestClient.PRIMARY_MODEL] = 1
+        val client = client()
+        client.generate(listOf(GeminiPart.Text("a")))
+        assertEquals(listOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.PRIMARY_MODEL), requests.map { it.first.substringBefore(':') })
+
+        requests.clear()
+        busyResponses[GeminiRestClient.PRIMARY_MODEL] = -1 // selalu sibuk
+        client.generate(listOf(GeminiPart.Text("b")))
+        assertEquals(
+            listOf(
+                GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.PRIMARY_MODEL,
+                GeminiRestClient.FALLBACK_MODEL,
+            ),
+            requests.map { it.first.substringBefore(':') },
+        )
+        assertEquals(GeminiRestClient.FALLBACK_MODEL, client.activeModel)
+    }
+
+    @Test
+    fun reportsBusyWhenEveryModelIsBusy() = runBlocking {
+        availableModels = setOf(GeminiRestClient.PRIMARY_MODEL, GeminiRestClient.FALLBACK_MODEL)
+        busyResponses[GeminiRestClient.PRIMARY_MODEL] = -1
+        busyResponses[GeminiRestClient.FALLBACK_MODEL] = -1
+        try {
+            client().generate(listOf(GeminiPart.Text("a")))
+            fail("expected error")
+        } catch (e: GeminiApiException) {
+            assertEquals(503, e.status)
+        }
+        assertEquals(6, requests.size)
+    }
+
+    @Test
+    fun dropsThinkingConfigWhenServerRejectsIt() = runBlocking {
+        rejectThinking = true
+        val client = client()
+        assertEquals("""{"common_name":"Cabai"}""", client.generate(listOf(GeminiPart.Text("a"))))
+        client.generate(listOf(GeminiPart.Text("b")))
+        assertEquals(
+            listOf(true, false, false),
+            requests.map { it.third.optJSONObject("generationConfig")?.has("thinkingConfig") == true },
+        )
+    }
+
+    @Test
+    fun timeoutCancelsHangingRequestQuickly() = runBlocking {
+        hang = true
+        val client = client()
+        val started = System.currentTimeMillis()
+        val result: String? = kotlinx.coroutines.withTimeoutOrNull(500L) { client.generate(listOf(GeminiPart.Text("a"))) }
+        assertEquals(null, result)
+        assertTrue(System.currentTimeMillis() - started < 3_000)
     }
 
     @Test

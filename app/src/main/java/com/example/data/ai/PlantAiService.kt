@@ -34,7 +34,7 @@ class PlantAiService(
 ) {
     companion object {
         private const val TAG = "PlantAiService"
-        private const val AI_TIMEOUT_MS = 90_000L
+        private const val AI_TIMEOUT_MS = 120_000L
 
         private const val PLANT_DOCTOR_SYSTEM_PROMPT = """
 You are Plant Doctor AI, an agricultural assistant specializing in horticulture, plant cultivation, plant health monitoring, and preliminary plant disease diagnosis.
@@ -505,7 +505,8 @@ When the available information is insufficient, explain what additional informat
             e.status == 429 ->
                 "Kuota atau batas permintaan Gemini tercapai. Coba lagi beberapa saat lagi. ($detail)"
             e.status == 404 -> "Model AI tidak tersedia untuk API key ini. ($detail)"
-            e.status >= 500 -> "Server AI sedang bermasalah. Coba lagi beberapa saat lagi. ($detail)"
+            e.status >= 500 ->
+                "Server Gemini sedang sangat sibuk, dan semua model cadangan juga penuh. Tunggu 1–2 menit lalu tekan Coba Lagi."
             else -> detail
         }
     }
