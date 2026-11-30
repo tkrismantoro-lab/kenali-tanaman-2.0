@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Grass
+import androidx.compose.material.icons.rounded.Balance
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +77,32 @@ import com.example.ui.theme.LightGreen
 import com.example.ui.theme.PrimaryGreen
 import com.example.ui.theme.WarningContainer
 
+private data class MethodPoint(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val text: String)
+
+private fun methodIcon(method: CultivationMethod) = when (method) {
+    CultivationMethod.ORGANIC -> Icons.Rounded.Eco
+    CultivationMethod.NON_ORGANIC -> Icons.Rounded.Science
+    CultivationMethod.COMBINED -> Icons.Rounded.Balance
+}
+
+private fun methodPoints(method: CultivationMethod): List<MethodPoint> = when (method) {
+    CultivationMethod.ORGANIC -> listOf(
+        MethodPoint(Icons.Rounded.Grass, "Pupuk", "Kompos matang, pupuk kandang terfermentasi, pupuk hijau, biochar"),
+        MethodPoint(Icons.Rounded.BugReport, "Atasi hama", "Pangkas bagian sakit, perangkap likat, predator alami, mulsa"),
+        MethodPoint(Icons.Rounded.ThumbUp, "Cocok untuk", "Konsumsi keluarga sehari-hari & kesuburan tanah jangka panjang"),
+    )
+    CultivationMethod.NON_ORGANIC -> listOf(
+        MethodPoint(Icons.Rounded.Grass, "Pupuk", "NPK berimbang atau pupuk larut sesuai fase pertumbuhan"),
+        MethodPoint(Icons.Rounded.BugReport, "Atasi hama", "Pengendalian hama terpadu (PHT) + produk terdaftar sesuai label resmi"),
+        MethodPoint(Icons.Rounded.Shield, "Keamanan", "Dosis sesuai label, pakai APD, patuhi masa henti panen (PHI)"),
+    )
+    CultivationMethod.COMBINED -> listOf(
+        MethodPoint(Icons.Rounded.Grass, "Pupuk", "Kompos untuk struktur media + pupuk mineral secukupnya"),
+        MethodPoint(Icons.Rounded.BugReport, "Atasi hama", "Utamakan pencegahan & kebersihan sebelum tindakan korektif"),
+        MethodPoint(Icons.Rounded.Info, "Catatan", "Bukan termasuk budidaya organik bersertifikat"),
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CultivationMethodSelectionScreen(
@@ -80,98 +114,16 @@ fun CultivationMethodSelectionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pilih Metode Budidaya") },
+                title = { Text("Metode Budidaya") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
                     }
                 }
             )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Text(
-                    text = "Sesuaikan cara menanam dengan kebutuhan kebunmu",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Pilihan metode memengaruhi rekomendasi pupuk, perawatan media, dan solusi hama. Kamu selalu bisa menggantinya nanti tanpa kehilangan riwayat.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            items(CultivationMethod.entries) { method ->
-                val isSelected = method == selectedMethod
-                val details = when (method) {
-                    CultivationMethod.ORGANIC -> listOf(
-                        "Pupuk: Kompos matang, pupuk kandang terfermentasi, pupuk hijau, biochar",
-                        "Hama: Pemangkasan sanitasi, perangkap likat, predator alami, mulsa",
-                        "Cocok untuk konsumsi keluarga harian & kesuburan tanah jangka panjang"
-                    )
-                    CultivationMethod.NON_ORGANIC -> listOf(
-                        "Pupuk: NPK berimbang atau pupuk larut sesuai fase pertumbuhan",
-                        "Hama: Pengendalian terpadu (PHT) + produk terdaftar sesuai label resmi",
-                        "Menekankan aturan dosis aman, APD, dan masa henti panen (PHI)"
-                    )
-                    CultivationMethod.COMBINED -> listOf(
-                        "Kombinasi kompos dasar untuk struktur media + pupuk mineral terukur",
-                        "Mengutamakan pencegahan & sanitasi sebelum tindakan korektif",
-                        "Catatan: Metode Kombinasi tidak termasuk budidaya organik bersertifikat"
-                    )
-                }
-                Card(
-                    onClick = { onSelectMethod(method) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) LightGreen else MaterialTheme.colorScheme.surface
-                    ),
-                    border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("method_card_${method.key}")
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = method.labelId,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) DarkGreen else MaterialTheme.colorScheme.onSurface
-                            )
-                            Icon(
-                                imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                contentDescription = null,
-                                tint = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(method.shortDesc, style = MaterialTheme.typography.bodySmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        details.forEach { d ->
-                            Text("• $d", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
+        },
+        bottomBar = {
+            com.example.ui.components.BottomActionBar {
                 Button(
                     onClick = onContinue,
                     modifier = Modifier
@@ -179,7 +131,94 @@ fun CultivationMethodSelectionScreen(
                         .defaultMinSize(minHeight = 52.dp)
                         .testTag("confirm_method_continue_button")
                 ) {
-                    Text("Terapkan Metode ${selectedMethod.labelId}")
+                    Text("Lanjut dengan ${selectedMethod.labelId}", style = MaterialTheme.typography.titleMedium)
+                }
+                Text(
+                    "Bisa diganti kapan saja tanpa kehilangan riwayat",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                com.example.ui.components.ScreenIntro(
+                    title = "Bagaimana kamu ingin menanam?",
+                    subtitle = "Pilihan ini menentukan saran pupuk, perawatan media, dan cara mengatasi hama.",
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+
+            items(CultivationMethod.entries) { method ->
+                MethodOptionCard(
+                    method = method,
+                    selected = method == selectedMethod,
+                    onSelect = { onSelectMethod(method) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MethodOptionCard(method: CultivationMethod, selected: Boolean, onSelect: () -> Unit) {
+    Card(
+        onClick = onSelect,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) LightGreen else MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) PrimaryGreen else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("method_card_${method.key}")
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.example.ui.components.IconBadge(icon = methodIcon(method), tint = PrimaryGreen)
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = method.labelId,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) DarkGreen else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = method.shortDesc,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (selected) Int.MAX_VALUE else 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = if (selected) "Dipilih" else null,
+                    tint = if (selected) PrimaryGreen else MaterialTheme.colorScheme.outline
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(visible = selected) {
+                Column(
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    androidx.compose.material3.HorizontalDivider(color = PrimaryGreen.copy(alpha = 0.2f))
+                    methodPoints(method).forEach { point ->
+                        com.example.ui.components.FeaturePoint(icon = point.icon, label = point.label, text = point.text)
+                    }
                 }
             }
         }
@@ -494,7 +533,7 @@ private fun StageTimelineCard(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Kesalahan Umum:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     stage.commonMistakes.forEach { m ->
-                        Text("• $m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        com.example.ui.components.BulletText(m, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))

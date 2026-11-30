@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -417,6 +418,9 @@ private fun MainScaffoldWithNav(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    // Tandai jarak status bar / navigasi sebagai sudah dipakai, supaya TopAppBar & Scaffold
+                    // di dalam layar tidak menambahkan jarak yang sama lagi (ruang kosong besar di atas judul).
+                    .consumeWindowInsets(innerPadding)
             ) {
                 if (showTopLevelNav && isExpanded) {
                     NavigationRail(modifier = Modifier.fillMaxHeight()) {

@@ -471,7 +471,7 @@ private fun DiagnosisResultSection(
                     Text("1. Pengamatan Visual Objektif", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PrimaryGreen)
                     Spacer(modifier = Modifier.height(4.dp))
                     result.visualObservations.forEach { obs ->
-                        Text("• $obs", style = MaterialTheme.typography.bodySmall)
+                        com.example.ui.components.BulletText(obs, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -542,7 +542,7 @@ private fun DiagnosisResultSection(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text("Keterbatasan analisis:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
                             result.limitations.forEach { lim ->
-                                Text("• $lim", style = MaterialTheme.typography.bodySmall, color = Color(0xFF78350F))
+                                com.example.ui.components.BulletText(lim, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF78350F))
                             }
                         }
                     }
@@ -553,7 +553,7 @@ private fun DiagnosisResultSection(
                 Column {
                     Text("Pertanyaan Lanjutan untuk Diagnosis Lebih Tepat:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     result.clarifyingQuestions.forEach { q ->
-                        Text("• $q", style = MaterialTheme.typography.bodySmall)
+                        com.example.ui.components.BulletText(q, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

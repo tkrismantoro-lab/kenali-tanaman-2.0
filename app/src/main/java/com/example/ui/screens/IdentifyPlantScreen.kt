@@ -380,7 +380,7 @@ fun IdentifyPlantScreen(
                                 Text("Ciri Visual Teramati", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 res.visibleCharacteristics.forEach { trait ->
-                                    Text("• $trait", style = MaterialTheme.typography.bodySmall)
+                                    com.example.ui.components.BulletText(trait, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
 
