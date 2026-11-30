@@ -136,7 +136,7 @@ class GardenViewModel(
                     onDone()
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menyimpan profil."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menyimpan profil.")
                 }
             _isBusy.value = false
         }
@@ -197,7 +197,7 @@ class GardenViewModel(
                     onAdded(newId)
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menambahkan tanaman."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menambahkan tanaman.")
                 }
             _isBusy.value = false
         }
@@ -212,7 +212,7 @@ class GardenViewModel(
                     onUpdated()
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal memperbarui tanaman."
+                    _snackbarMessage.value = friendlyError(it, "Gagal memperbarui tanaman.")
                 }
             _isBusy.value = false
         }
@@ -225,7 +225,7 @@ class GardenViewModel(
                     _snackbarMessage.value = "Metode budidaya diubah ke ${method.labelId}. Riwayat tetap tersimpan."
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal mengubah metode budidaya."
+                    _snackbarMessage.value = friendlyError(it, "Gagal mengubah metode budidaya.")
                 }
         }
     }
@@ -240,7 +240,7 @@ class GardenViewModel(
         viewModelScope.launch {
             repository.updatePlantCompletedStages(currentUserId, plant.id, current)
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menyimpan progres tahap."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menyimpan progres tahap.")
                 }
         }
     }
@@ -253,7 +253,7 @@ class GardenViewModel(
                     onDeleted()
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menghapus tanaman."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menghapus tanaman.")
                 }
         }
     }
@@ -314,7 +314,7 @@ class GardenViewModel(
                     onSaved(diagId)
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menyimpan diagnosis."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menyimpan diagnosis.")
                 }
             _isBusy.value = false
         }
@@ -328,7 +328,7 @@ class GardenViewModel(
                     onAdded()
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal membuat rencana perawatan."
+                    _snackbarMessage.value = friendlyError(it, "Gagal membuat rencana perawatan.")
                 }
         }
     }
@@ -344,7 +344,7 @@ class GardenViewModel(
                     }
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal memperbarui status perawatan."
+                    _snackbarMessage.value = friendlyError(it, "Gagal memperbarui status perawatan.")
                 }
         }
     }
@@ -357,7 +357,7 @@ class GardenViewModel(
                     onAdded()
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menambah jadwal."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menambah jadwal.")
                 }
         }
     }
@@ -366,7 +366,7 @@ class GardenViewModel(
         viewModelScope.launch {
             repository.updateCareTaskCompletion(currentUserId, taskId, completed)
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal mengubah status tugas."
+                    _snackbarMessage.value = friendlyError(it, "Gagal mengubah status tugas.")
                 }
         }
     }
@@ -378,7 +378,7 @@ class GardenViewModel(
                     _snackbarMessage.value = "Jadwal diperbarui ke $newDate."
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menjadwal ulang."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menjadwal ulang.")
                 }
         }
     }
@@ -387,7 +387,7 @@ class GardenViewModel(
         viewModelScope.launch {
             repository.deleteCareTask(currentUserId, taskId)
                 .onSuccess { _snackbarMessage.value = "Tugas perawatan dihapus." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Gagal menghapus tugas." }
+                .onFailure { _snackbarMessage.value = friendlyError(it, "Gagal menghapus tugas.") }
         }
     }
 
@@ -399,7 +399,7 @@ class GardenViewModel(
                     onAdded()
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Gagal menyimpan foto perkembangan."
+                    _snackbarMessage.value = friendlyError(it, "Gagal menyimpan foto perkembangan.")
                 }
         }
     }
@@ -407,5 +407,17 @@ class GardenViewModel(
     private companion object {
         const val TAG = "GardenViewModel"
         const val STOP_TIMEOUT_MILLIS = 5000L
+    }
+
+    /** Mengubah error teknis Firestore menjadi pesan yang bisa dipahami pengguna. */
+    private fun friendlyError(error: Throwable, fallback: String): String {
+        val detail = generateSequence(error) { it.cause }.mapNotNull { it.message }.joinToString(" ")
+        return when {
+            detail.contains("PERMISSION_DENIED", ignoreCase = true) ->
+                "$fallback Data ditolak oleh aturan keamanan database. Pastikan aturan Firestore terbaru sudah dipublikasikan."
+            detail.contains("UNAVAILABLE", ignoreCase = true) || detail.contains("offline", ignoreCase = true) ->
+                "$fallback Tidak ada koneksi internet; coba lagi nanti."
+            else -> error.localizedMessage ?: fallback
+        }
     }
 }

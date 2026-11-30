@@ -7,8 +7,8 @@
       "properties": {
         "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
         "displayName": { "type": "string", "description": "Display name of the grower." },
-        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "experienced"] },
-        "gardeningType": { "type": "string", "enum": ["home_garden", "agricultural_land", "mixed"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "experienced"] },
+        "gardeningType": { "type": "string", "enum": ["polybag", "home_garden", "urban_balcony", "agricultural_land", "mixed"] },
         "preferredMethod": { "type": "string", "enum": ["organic", "nonorganic", "combined"] },
         "remindersEnabled": { "type": "boolean" },
         "onboardingCompleted": { "type": "boolean" },

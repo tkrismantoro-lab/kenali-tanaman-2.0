@@ -145,3 +145,24 @@ test("Terminal state locking: completed treatment plan cannot be mutated", async
   await assertSucceeds(planRef.update({ status: "completed", outcomeNotes: "Membaik", updatedAt: ts() }));
   await assertFails(planRef.update({ status: "in_progress", updatedAt: ts() }));
 });
+
+test("profile accepts the option values the app actually sends", async () => {
+  for (const [experienceLevel, gardeningType] of [
+    ["advanced", "polybag"],
+    ["intermediate", "urban_balcony"],
+    ["beginner", "home_garden"],
+  ]) {
+    await testEnv.clearFirestore();
+    const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+    await assertSucceeds(
+      db.collection("users").doc(ALICE_UID).set({ ...validProfile(ALICE_UID), experienceLevel, gardeningType }),
+    );
+  }
+});
+
+test("profile still rejects unknown option values", async () => {
+  const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(
+    db.collection("users").doc(ALICE_UID).set({ ...validProfile(ALICE_UID), gardeningType: "rooftop_farm" }),
+  );
+});
