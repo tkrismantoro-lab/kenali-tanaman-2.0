@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -558,6 +563,10 @@ fun ProfileAndSettingsScreen(
         }
 
         item {
+            AppearanceSection()
+        }
+
+        item {
             OutlinedButton(
                 onClick = {
                     if (isDemoMode) {
@@ -647,5 +656,45 @@ private fun DeleteAccountSection(onDeleted: () -> Unit) {
                 androidx.compose.material3.TextButton(enabled = !working, onClick = { confirm = false }) { Text("Batal") }
             }
         )
+    }
+}
+
+/** Pilihan tampilan: ikuti sistem, terang, atau gelap. Tersimpan di HP. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppearanceSection() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { com.example.data.preferences.UserSessionPreferences(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    val mode by prefs.themeMode.collectAsState(initial = com.example.data.preferences.UserSessionPreferences.THEME_SYSTEM)
+    val options = listOf(
+        Triple(com.example.data.preferences.UserSessionPreferences.THEME_SYSTEM, "Ikuti pengaturan HP", Icons.Rounded.BrightnessAuto),
+        Triple(com.example.data.preferences.UserSessionPreferences.THEME_LIGHT, "Mode terang", Icons.Rounded.LightMode),
+        Triple(com.example.data.preferences.UserSessionPreferences.THEME_DARK, "Mode gelap", Icons.Rounded.DarkMode),
+    )
+    com.example.ui.components.SectionCard(title = "Tampilan", icon = Icons.Rounded.Palette) {
+        options.forEach { (key, label, icon) ->
+            val selected = mode == key
+            Surface(
+                onClick = { scope.launch { prefs.setThemeMode(key) } },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.RadioButton(selected = selected, onClick = { scope.launch { prefs.setThemeMode(key) } })
+                }
+            }
+        }
     }
 }
