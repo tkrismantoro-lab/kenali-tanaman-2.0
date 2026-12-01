@@ -153,3 +153,24 @@ fun BottomActionBar(modifier: Modifier = Modifier, content: @Composable ColumnSc
         }
     }
 }
+
+/**
+ * Judul kolom isian yang diletakkan DI ATAS kotak, bukan menempel di garis kotak (gaya bawaan
+ * OutlinedTextField), supaya garis kotak utuh dan teks tidak terlihat tertutup.
+ */
+@Composable
+fun LabeledField(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+        )
+        content()
+    }
+}

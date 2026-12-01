@@ -360,16 +360,17 @@ fun AddEditPlantDialog(
                     expanded = cropExpanded,
                     onExpandedChange = { cropExpanded = !cropExpanded }
                 ) {
-                    OutlinedTextField(
-                        value = selectedCrop.commonName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Pilih jenis tanaman (20 panduan)") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cropExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
+                    com.example.ui.components.LabeledField("Pilih jenis tanaman (20 panduan)") {
+                        OutlinedTextField(
+                            value = selectedCrop.commonName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cropExpanded) },
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                        )
+                    }
                     ExposedDropdownMenu(
                         expanded = cropExpanded,
                         onDismissRequest = { cropExpanded = false }
@@ -387,35 +388,39 @@ fun AddEditPlantDialog(
                     }
                 }
 
-                OutlinedTextField(
-                    value = customPlantName,
-                    onValueChange = { customPlantName = it },
-                    label = { Text("Nama tanaman") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
-                    label = { Text("Nama panggilan (opsional)") },
-                    placeholder = { Text("Mis. Cabai teras depan") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = { Text("Lokasi tanam") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = plantingDate,
-                    onValueChange = { plantingDate = it },
-                    label = { Text("Tanggal tanam (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                com.example.ui.components.LabeledField("Nama tanaman") {
+                    OutlinedTextField(
+                        value = customPlantName,
+                        onValueChange = { customPlantName = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                com.example.ui.components.LabeledField("Nama panggilan (opsional)") {
+                    OutlinedTextField(
+                        value = nickname,
+                        onValueChange = { nickname = it },
+                        placeholder = { Text("Mis. Cabai teras depan") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                com.example.ui.components.LabeledField("Lokasi tanam") {
+                    OutlinedTextField(
+                        value = location,
+                        onValueChange = { location = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                com.example.ui.components.LabeledField("Tanggal tanam (YYYY-MM-DD)") {
+                    OutlinedTextField(
+                        value = plantingDate,
+                        onValueChange = { plantingDate = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Text("Metode budidaya:", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

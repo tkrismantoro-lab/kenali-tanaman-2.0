@@ -308,25 +308,28 @@ private fun AddCareTaskDialog(
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Judul tugas") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it },
-                    label = { Text("Alasan / catatan panduan") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = scheduledDate,
-                    onValueChange = { scheduledDate = it },
-                    label = { Text("Jadwal (mis. Hari ini / Besok)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                com.example.ui.components.LabeledField("Judul tugas") {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                com.example.ui.components.LabeledField("Alasan / catatan panduan") {
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                com.example.ui.components.LabeledField("Jadwal (mis. Hari ini / Besok)") {
+                    OutlinedTextField(
+                        value = scheduledDate,
+                        onValueChange = { scheduledDate = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {

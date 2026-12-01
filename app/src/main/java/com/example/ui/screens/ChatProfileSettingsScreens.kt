@@ -489,13 +489,14 @@ fun ProfileAndSettingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Preferensi Berkebun", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = { displayName = it },
-                        label = { Text("Nama tampilan") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    com.example.ui.components.LabeledField("Nama tampilan") {
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = { displayName = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     Text("Pengalaman:", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

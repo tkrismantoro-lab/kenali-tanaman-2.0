@@ -390,15 +390,16 @@ fun OnboardingScreen(
 
                 Text("1. Nama panggilanmu?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Nama panggilan") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("onboarding_name_input")
-                )
+                com.example.ui.components.LabeledField("Nama panggilan") {
+                    OutlinedTextField(
+                        value = displayName,
+                        onValueChange = { displayName = it },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("onboarding_name_input")
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("2. Pengalaman menanam?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

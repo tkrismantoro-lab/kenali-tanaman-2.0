@@ -643,13 +643,14 @@ fun FirebaseAiDiagnosticDialog(
                         "Jika menggunakan APK Debug di HP fisik (di luar emulator AI Studio), daftarkan Debug Token berikut di Firebase Console → App Check → Apps → Manage debug tokens:",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    androidx.compose.material3.OutlinedTextField(
-                        value = customTokenInput,
-                        onValueChange = { customTokenInput = it },
-                        label = { Text("App Check Debug Token") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    com.example.ui.components.LabeledField("App Check Debug Token") {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = customTokenInput,
+                            onValueChange = { customTokenInput = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {

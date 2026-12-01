@@ -533,20 +533,22 @@ private fun SaveIdentifiedPlantDialog(
         title = { Text("Simpan ke Kebun Saya") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
-                    label = { Text("Nama panggilan tanaman") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = { Text("Lokasi tanam (mis. Polybag teras)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                com.example.ui.components.LabeledField("Nama panggilan tanaman") {
+                    OutlinedTextField(
+                        value = nickname,
+                        onValueChange = { nickname = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                com.example.ui.components.LabeledField("Lokasi tanam (mis. Polybag teras)") {
+                    OutlinedTextField(
+                        value = location,
+                        onValueChange = { location = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Text("Pilih metode budidaya:", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CultivationMethod.entries.forEach { m ->

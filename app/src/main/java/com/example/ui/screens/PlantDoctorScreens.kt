@@ -175,16 +175,17 @@ fun PlantDoctorScreen(
                                 expanded = plantMenuExpanded,
                                 onExpandedChange = { plantMenuExpanded = !plantMenuExpanded }
                             ) {
-                                OutlinedTextField(
-                                    value = selectedPlant?.let { "${it.nickname.ifBlank { it.plantName }} (${it.plantName})" } ?: "Tanaman Umum",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Pilih tanaman dari Kebun Saya") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = plantMenuExpanded) },
-                                    modifier = Modifier
-                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                        .fillMaxWidth()
-                                )
+                                com.example.ui.components.LabeledField("Pilih tanaman dari Kebun Saya") {
+                                    OutlinedTextField(
+                                        value = selectedPlant?.let { "${it.nickname.ifBlank { it.plantName }} (${it.plantName})" } ?: "Tanaman Umum",
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = plantMenuExpanded) },
+                                        modifier = Modifier
+                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                            .fillMaxWidth()
+                                    )
+                                }
                                 ExposedDropdownMenu(
                                     expanded = plantMenuExpanded,
                                     onDismissRequest = { plantMenuExpanded = false }
@@ -213,13 +214,14 @@ fun PlantDoctorScreen(
                         }
 
                         if (selectedPlant == null) {
-                            OutlinedTextField(
-                                value = customPlantName,
-                                onValueChange = { customPlantName = it },
-                                label = { Text("Jenis tanaman") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            com.example.ui.components.LabeledField("Jenis tanaman") {
+                                OutlinedTextField(
+                                    value = customPlantName,
+                                    onValueChange = { customPlantName = it },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
 
                         Text("Metode Budidaya:", style = MaterialTheme.typography.labelLarge)
@@ -283,16 +285,17 @@ fun PlantDoctorScreen(
                             }
                         }
 
-                        OutlinedTextField(
-                            value = symptomNotes,
-                            onValueChange = { symptomNotes = it },
-                            label = { Text("Ceritakan gejala yang terlihat") },
-                            placeholder = { Text("Contoh: Daun bawah menguning sejak 3 hari lalu setelah hujan deras...") },
-                            minLines = 3,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("doctor_symptom_input")
-                        )
+                        com.example.ui.components.LabeledField("Ceritakan gejala yang terlihat") {
+                            OutlinedTextField(
+                                value = symptomNotes,
+                                onValueChange = { symptomNotes = it },
+                                placeholder = { Text("Contoh: Daun bawah menguning sejak 3 hari lalu setelah hujan deras...") },
+                                minLines = 3,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("doctor_symptom_input")
+                            )
+                        }
 
                         Text("Informasi Tambahan (membantu ketepatan):", style = MaterialTheme.typography.labelLarge)
                         ClarifyingQuestionChipRow(

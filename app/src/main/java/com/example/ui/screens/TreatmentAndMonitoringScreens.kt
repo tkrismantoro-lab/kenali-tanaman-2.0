@@ -260,14 +260,15 @@ private fun EvaluateTreatmentDialog(
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Catatan pengamatan") },
-                    placeholder = { Text("Mis. Tunas baru muncul hijau dan daun layu berkurang") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                com.example.ui.components.LabeledField("Catatan pengamatan") {
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        placeholder = { Text("Mis. Tunas baru muncul hijau dan daun layu berkurang") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
@@ -503,13 +504,14 @@ private fun AddGrowthPhotoDialog(
 
                 PhotoPickerButtons(onBitmapReady = { capturedBitmap = it })
 
-                OutlinedTextField(
-                    value = dateLabel,
-                    onValueChange = { dateLabel = it },
-                    label = { Text("Tanggal / label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                com.example.ui.components.LabeledField("Tanggal / label") {
+                    OutlinedTextField(
+                        value = dateLabel,
+                        onValueChange = { dateLabel = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Text("Fase pertumbuhan:", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GrowthStage.entries.forEach { s ->
@@ -521,13 +523,14 @@ private fun AddGrowthPhotoDialog(
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Catatan pengamatan") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                com.example.ui.components.LabeledField("Catatan pengamatan") {
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
