@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Badge
 import com.google.firebase.auth.auth
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.asImageBitmap
@@ -566,6 +567,12 @@ fun ProfileAndSettingsScreen(
             AppearanceSection()
         }
 
+        if (!isDemoMode) {
+            item {
+                AccountIdRow()
+            }
+        }
+
         item {
             OutlinedButton(
                 onClick = {
@@ -809,4 +816,33 @@ private fun cropSquare(src: android.graphics.Bitmap, size: Int): android.graphic
     val y = (src.height - side) / 2
     val cropped = android.graphics.Bitmap.createBitmap(src, x, y, side, side)
     return if (side > size) android.graphics.Bitmap.createScaledBitmap(cropped, size, size, true) else cropped
+}
+
+/**
+ * ID akun Firebase (UID) dengan tombol salin. Dipakai pemilik aplikasi untuk membuka Premium uji coba
+ * lewat Firebase Console (dokumen entitlements/{UID}), dan untuk bantuan pengguna.
+ */
+@Composable
+private fun AccountIdRow() {
+    val uid = com.google.firebase.Firebase.auth.currentUser?.uid ?: return
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    com.example.ui.components.SectionCard(title = "ID akun", icon = Icons.Rounded.Badge) {
+        Text(
+            "Sebutkan ID ini bila menghubungi bantuan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                uid,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                modifier = Modifier.weight(1f)
+            )
+            androidx.compose.material3.TextButton(onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(uid))
+                copied = true
+            }) { Text(if (copied) "Tersalin" else "Salin") }
+        }
+    }
 }

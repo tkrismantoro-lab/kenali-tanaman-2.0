@@ -102,6 +102,27 @@ Firebase Console → **App Check → Apps** → aplikasi Android → pastikan **
 2. Masuk dengan Google → Profil → **Upgrade** → pilih paket → bayar dengan *test card*.
 3. Status di Profil berubah menjadi **Premium aktif**; Dokter Tanaman dan Chat AI terbuka.
 
+## Premium untuk pemilik & penguji (tanpa membayar)
+
+Status Premium dibaca dari Firestore `entitlements/{ID akun}`. Aplikasi tidak bisa menulis dokumen ini,
+tetapi pemilik project bisa dari Firebase Console. Cara ini berjalan walau Blaze & fungsi server belum dipasang.
+
+1. Di aplikasi (masuk dengan Google): **Profil → ID akun → Salin**.
+2. Firebase Console → **Firestore** → koleksi `entitlements` (buat bila belum ada: **Start collection**).
+3. **Add document**, Document ID = ID akun tadi, isi field:
+
+| Field | Tipe | Isi |
+|---|---|---|
+| `active` | boolean | `true` |
+| `expiryTime` | timestamp | mis. 31 Des 2027 (opsional; tanpa field ini Premium berlaku sampai dimatikan) |
+| `basePlanId` | string | `tahunan` (opsional, hanya untuk tampilan) |
+| `note` | string | `akses pemilik` (opsional, pengingat) |
+
+4. Buka ulang aplikasi → Profil menampilkan **Premium aktif**.
+5. Untuk mencoba kredit: koleksi `credits` → Document ID = ID akun → field `balance` (number) `100`.
+
+Mematikan: ubah `active` menjadi `false` atau hapus dokumennya. Jangan berikan akses ini ke akun lain selain penguji.
+
 ## Kode promo (bonus kredit)
 
 Untuk penjual tanaman, komunitas, atau kreator. Buat di Firebase Console → **Firestore Database** →
