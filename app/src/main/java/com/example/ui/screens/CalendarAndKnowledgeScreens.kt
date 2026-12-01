@@ -136,7 +136,7 @@ fun CareCalendarScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Semua (${tasks.size})", "Belum Selesai", "Selesai").forEachIndexed { idx, label ->
                         FilterChip(
                             selected = filterMode == idx,
@@ -286,7 +286,7 @@ private fun AddCareTaskDialog(
             ) {
                 if (plants.isNotEmpty()) {
                     Text("Tanaman:", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         plants.forEach { plant ->
                             FilterChip(
                                 selected = selectedPlant?.id == plant.id,
@@ -298,7 +298,7 @@ private fun AddCareTaskDialog(
                     }
                 }
                 Text("Jenis tugas:", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CareTaskType.entries.forEach { t ->
                         FilterChip(
                             selected = selectedType == t,

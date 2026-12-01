@@ -309,7 +309,7 @@ fun CultivationGuideScreen(
 
             item {
                 Text("Metode Panduan Aktif", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CultivationMethod.entries.forEach { method ->
                         FilterChip(
                             selected = selectedMethod == method,

@@ -229,7 +229,7 @@ fun IdentifyPlantScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             Triple("Cabai", R.drawable.img_plant_cabai, "sample_photo_cabai"),
                             Triple("Tomat", R.drawable.img_plant_tomat, "sample_photo_tomat"),
@@ -417,7 +417,7 @@ fun IdentifyPlantScreen(
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         if (res.possibleMatches.isNotEmpty()) {
                                             Text("Kemungkinan Jenis Lain:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 res.possibleMatches.forEach { m ->
                                                     PillBadge(m, LightGreen, PrimaryGreen)
                                                 }
@@ -548,7 +548,7 @@ private fun SaveIdentifiedPlantDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Pilih metode budidaya:", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CultivationMethod.entries.forEach { m ->
                         FilterChip(
                             selected = method == m,

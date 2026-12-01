@@ -223,7 +223,7 @@ fun PlantDoctorScreen(
                         }
 
                         Text("Metode Budidaya:", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             CultivationMethod.entries.forEach { m ->
                                 FilterChip(
                                     selected = selectedMethod == m,
@@ -235,7 +235,7 @@ fun PlantDoctorScreen(
                         }
 
                         Text("Bagian yang Difoto:", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             photoTypes.forEach { pt ->
                                 FilterChip(
                                     selected = selectedPhotoType == pt,
@@ -264,7 +264,7 @@ fun PlantDoctorScreen(
                             galleryTestTag = "doctor_gallery_button"
                         )
 
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
                                 Triple("Contoh Cabai", R.drawable.img_plant_cabai, "Cabai Rawit"),
                                 Triple("Contoh Tomat", R.drawable.img_plant_tomat, "Tomat Cherry")
@@ -425,9 +425,9 @@ private fun ClarifyingQuestionChipRow(
     selected: String?,
     onSelect: (String) -> Unit
 ) {
-    Column {
-        Text(question, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(question, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
                 FilterChip(
                     selected = selected == option,

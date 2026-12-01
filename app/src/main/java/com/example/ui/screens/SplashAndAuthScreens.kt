@@ -403,7 +403,7 @@ fun OnboardingScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("2. Pengalaman menanam?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         "beginner" to "Baru Mulai / Pemula",
                         "intermediate" to "Sudah Pernah Panen",
@@ -421,7 +421,7 @@ fun OnboardingScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("3. Tempat utama menanam?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         "polybag" to "Polybag / Pot Teras",
                         "home_garden" to "Halaman / Bedengan",

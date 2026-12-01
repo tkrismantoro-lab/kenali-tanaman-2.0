@@ -498,7 +498,7 @@ fun ProfileAndSettingsScreen(
                     )
 
                     Text("Pengalaman:", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("beginner" to "Pemula", "intermediate" to "Menengah", "advanced" to "Mahir").forEach { (k, label) ->
                             FilterChip(
                                 selected = experienceLevel == k,
@@ -510,7 +510,7 @@ fun ProfileAndSettingsScreen(
                     }
 
                     Text("Lokasi utama:", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("polybag" to "Polybag / Pot", "home_garden" to "Halaman", "urban_balcony" to "Balkon").forEach { (k, label) ->
                             FilterChip(
                                 selected = gardeningType == k,
@@ -522,7 +522,7 @@ fun ProfileAndSettingsScreen(
                     }
 
                     Text("Metode budidaya bawaan:", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CultivationMethod.entries.forEach { m ->
                             FilterChip(
                                 selected = preferredMethod == m,

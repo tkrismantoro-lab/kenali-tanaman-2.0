@@ -418,7 +418,7 @@ fun AddEditPlantDialog(
                 )
 
                 Text("Metode budidaya:", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CultivationMethod.entries.forEach { m ->
                         FilterChip(
                             selected = method == m,
@@ -430,7 +430,7 @@ fun AddEditPlantDialog(
                 }
 
                 Text("Fase pertumbuhan saat ini:", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GrowthStage.entries.forEach { s ->
                         FilterChip(
                             selected = stage == s,

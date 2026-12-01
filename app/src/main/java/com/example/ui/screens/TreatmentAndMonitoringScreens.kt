@@ -250,7 +250,7 @@ private fun EvaluateTreatmentDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Bagaimana kondisi tanaman sekarang?", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     selectableStatuses.forEach { st ->
                         FilterChip(
                             selected = selectedStatus == st,
@@ -351,7 +351,7 @@ fun GrowthMonitoringScreen(
 
             if (plants.isNotEmpty()) {
                 item {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = selectedPlantId == null,
                             onClick = { selectedPlantId = null },
@@ -477,7 +477,7 @@ private fun AddGrowthPhotoDialog(
             ) {
                 if (plants.isNotEmpty()) {
                     Text("Pilih tanaman:", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         plants.forEach { plant ->
                             FilterChip(
                                 selected = selectedPlant?.id == plant.id,
@@ -511,7 +511,7 @@ private fun AddGrowthPhotoDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Fase pertumbuhan:", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GrowthStage.entries.forEach { s ->
                         FilterChip(
                             selected = stage == s,
@@ -602,7 +602,7 @@ fun PhotoComparisonScreen(
             } else {
                 item {
                     Text("Pilih Foto Sebelum:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         photos.forEach { p ->
                             FilterChip(
                                 selected = beforePhoto?.id == p.id,
@@ -615,7 +615,7 @@ fun PhotoComparisonScreen(
                 }
                 item {
                     Text("Pilih Foto Sesudah:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         photos.forEach { p ->
                             FilterChip(
                                 selected = afterPhoto?.id == p.id,
