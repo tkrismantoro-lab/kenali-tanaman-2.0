@@ -711,7 +711,7 @@ fun PhotoComparisonScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text("Hasil Perbandingan Visual", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text(compareState.data, style = MaterialTheme.typography.bodyMedium)
+                                com.example.ui.components.MarkdownText(compareState.data)
                             }
                         }
                     }

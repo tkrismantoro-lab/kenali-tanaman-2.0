@@ -368,6 +368,7 @@ When the available information is insufficient, explain what additional informat
             $question
 
             Berikan jawaban praktis dalam Bahasa Indonesia sederhana, jelaskan alasan setiap saran, sesuaikan dengan metode budidaya tanaman, dan ingatkan bahwa jawaban chat bersifat panduan umum (bukan kepastian diagnosis penyakit).
+            Format: paragraf pendek, daftar poin "-" atau bernomor, **tebal** seperlunya. Jangan memakai tabel, tautan, atau judul bertingkat.
         """.trimIndent()
 
         val accumulated = StringBuilder()

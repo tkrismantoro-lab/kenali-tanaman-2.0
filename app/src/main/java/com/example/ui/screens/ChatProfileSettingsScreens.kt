@@ -212,10 +212,13 @@ fun AskPlantAiScreen(
                             modifier = Modifier.widthIn(max = 320.dp)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = if (msg.text.isBlank() && msg.isStreaming) "Menulis jawaban..." else msg.text,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                when {
+                                    msg.text.isBlank() && msg.isStreaming ->
+                                        Text("Menulis jawaban...", style = MaterialTheme.typography.bodyMedium)
+                                    // Pesan pengguna ditampilkan apa adanya; jawaban AI diterjemahkan dari Markdown.
+                                    msg.isUser -> Text(msg.text, style = MaterialTheme.typography.bodyMedium)
+                                    else -> com.example.ui.components.MarkdownText(msg.text)
+                                }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = msg.timestampLabel,
