@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SectionCard
+import com.example.data.reminders.TaskDates
+import com.example.data.reminders.ReminderStore
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.LockOpen
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -203,6 +209,7 @@ fun PremiumPaywallScreen(
                                 CircularProgressIndicator()
                             }
                         }
+                        chosen?.trialDays?.let { TrialTimeline(plan = chosen, trialDays = it) }
                         TrustRow()
 
                         if (creditPacks.isNotEmpty()) {
@@ -510,6 +517,52 @@ private fun PlanCard(plan: PlanOption, selected: Boolean, savingPercent: Int?, o
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Garis waktu masa coba: menjelaskan kapan pengguna ditagih, supaya tidak takut "kepotong diam-diam".
+ * Pola ini (Hari ini → pengingat → mulai bayar) dipakai aplikasi langganan global untuk menaikkan kepercayaan.
+ */
+@Composable
+private fun TrialTimeline(plan: PlanOption, trialDays: Int) {
+    val today = remember { TaskDates.today() }
+    val reminderDay = (trialDays - ReminderStore.TRIAL_REMINDER_DAYS_BEFORE).coerceAtLeast(1)
+    val steps = listOf(
+        Triple(Icons.Rounded.LockOpen, "Hari ini · Rp0",
+            "Semua fitur Premium langsung terbuka. Tidak ada tagihan selama masa coba."),
+        Triple(Icons.Rounded.NotificationsActive, "Hari ke-$reminderDay · ${TaskDates.shortDate(today + reminderDay)}",
+            "Kami kirim notifikasi pengingat bahwa masa coba hampir habis."),
+        Triple(Icons.Rounded.Star, "Hari ke-$trialDays · ${TaskDates.shortDate(today + trialDays)}",
+            "Langganan dimulai ${plan.price}/${plan.periodLabel}. Batalkan sebelum tanggal ini di Google Play, tanpa biaya."),
+    )
+    SectionCard(title = "Cara kerja coba gratis") {
+        steps.forEachIndexed { index, (icon, title, text) ->
+            Row(Modifier.fillMaxWidth()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(36.dp).background(
+                            if (index == 0) PrimaryGreen else MaterialTheme.colorScheme.primaryContainer,
+                            CircleShape,
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            icon, contentDescription = null, modifier = Modifier.size(20.dp),
+                            tint = if (index == 0) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    if (index < steps.lastIndex) {
+                        Box(Modifier.width(2.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

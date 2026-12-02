@@ -13,6 +13,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.example.data.preferences.UserSessionPreferences
+import com.example.data.reminders.PendingNavigation
+import com.example.data.reminders.ReminderWorker
 import com.example.data.firebase.configureAppCheck
 import com.example.ui.navigation.KenaliTanamanRoot
 import com.example.ui.theme.KenaliTanamanTheme
@@ -21,6 +23,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
+        PendingNavigation.set(intent?.getStringExtra(PendingNavigation.EXTRA_OPEN))
+        ReminderWorker.schedule(applicationContext)
         enableEdgeToEdge()
         setContent {
             val prefs = remember { UserSessionPreferences(applicationContext) }
@@ -51,5 +55,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         configureAppCheck(this, intent)
+        PendingNavigation.set(intent.getStringExtra(PendingNavigation.EXTRA_OPEN))
     }
 }

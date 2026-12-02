@@ -120,6 +120,8 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   // Panggilan langsung ke Gemini Developer API (lihat GeminiRestClient).
   implementation(libs.okhttp)
+  // Pengingat perawatan harian (lihat data/reminders).
+  implementation(libs.work.runtime.ktx)
 
   // Unused template dependencies commented out for lean APK size:
   // implementation(libs.accompanist.permissions)

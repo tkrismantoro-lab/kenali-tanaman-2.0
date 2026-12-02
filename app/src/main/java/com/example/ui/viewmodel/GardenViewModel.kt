@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.data.reminders.TaskDates
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -187,7 +188,7 @@ class GardenViewModel(
                             taskType = CareTaskType.WATER.key,
                             title = "Periksa kelembapan media $plantName",
                             reason = "Tanaman baru ditambahkan. Cek kondisi media tanam sebelum menyiram.",
-                            scheduledDate = "Hari ini",
+                            scheduledDate = TaskDates.iso(TaskDates.today()),
                             frequencyDays = 2L,
                             completed = false,
                             isDemoData = false
@@ -294,7 +295,7 @@ class GardenViewModel(
                             taskType = CareTaskType.FOLLOWUP.key,
                             title = "Pemeriksaan ulang ${diagnosis.plantName}",
                             reason = "Evaluasi perkembangan kondisi setelah tindakan perawatan (${diagnosis.followUpDays} hari).",
-                            scheduledDate = "${diagnosis.followUpDays} hari lagi",
+                            scheduledDate = TaskDates.iso(TaskDates.today() + diagnosis.followUpDays),
                             frequencyDays = diagnosis.followUpDays,
                             completed = false,
                             isDemoData = false
@@ -375,7 +376,7 @@ class GardenViewModel(
         viewModelScope.launch {
             repository.rescheduleCareTask(currentUserId, taskId, newDate, frequencyDays)
                 .onSuccess {
-                    _snackbarMessage.value = "Jadwal diperbarui ke $newDate."
+                    _snackbarMessage.value = "Jadwal dipindah ke ${TaskDates.label(TaskDates.resolve(newDate, null, TaskDates.today()), TaskDates.today())}."
                 }
                 .onFailure {
                     _snackbarMessage.value = friendlyError(it, "Gagal menjadwal ulang.")

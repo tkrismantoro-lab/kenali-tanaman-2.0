@@ -1,5 +1,26 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.data.reminders.ReminderNotifier
+import com.example.data.reminders.TaskDates
+import com.example.data.reminders.dueDay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -98,12 +119,23 @@ fun CareCalendarScreen(
     var filterMode by remember { mutableIntStateOf(0) } // 0=Semua, 1=Belum, 2=Selesai
     var rescheduleTarget by remember { mutableStateOf<CareTask?>(null) }
 
+    val today = remember { TaskDates.today() }
     val filteredTasks = remember(tasks, filterMode) {
         when (filterMode) {
             1 -> tasks.filter { !it.completed }
             2 -> tasks.filter { it.completed }
             else -> tasks
-        }
+        }.sortedWith(compareBy<CareTask> { it.completed }.thenBy { it.dueDay(today) })
+    }
+    val context = LocalContext.current
+    var notificationsOn by remember { mutableStateOf(ReminderNotifier.canNotify(context)) }
+    LifecycleResumeEffect(Unit) {
+        notificationsOn = ReminderNotifier.canNotify(context)
+        onPauseOrDispose { }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsOn = ReminderNotifier.canNotify(context)
+        if (!granted) openNotificationSettings(context)
     }
 
     Scaffold(
@@ -135,6 +167,34 @@ fun CareCalendarScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (!notificationsOn) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.NotificationsOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Notifikasi pengingat mati", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Text("Nyalakan agar HP mengingatkan tugas kebun setiap pagi pukul 07.00.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = {
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    openNotificationSettings(context)
+                                }
+                            }) { Text("Nyalakan") }
+                        }
+                    }
+                }
+            }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Semua (${tasks.size})", "Belum Selesai", "Selesai").forEachIndexed { idx, label ->
@@ -191,10 +251,11 @@ fun CareCalendarScreen(
                                         fontWeight = FontWeight.Bold,
                                         textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None
                                     )
+                                    val due = task.dueDay(today)
                                     Text(
-                                        text = "${task.plantName} • ${type.labelId} • ${task.scheduledDate}",
+                                        text = "${task.plantName} • ${type.labelId} • ${TaskDates.label(due, today)}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = PrimaryGreen
+                                        color = if (!task.completed && due < today) MaterialTheme.colorScheme.error else PrimaryGreen
                                     )
                                 }
                                 IconButton(onClick = { rescheduleTarget = task }, modifier = Modifier.size(48.dp)) {
@@ -228,17 +289,17 @@ fun CareCalendarScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(target.title, fontWeight = FontWeight.SemiBold)
-                    listOf("Besok", "2 hari lagi", "3 hari lagi", "7 hari lagi").forEach { option ->
+                    listOf(1L to "Besok", 2L to "Lusa", 3L to "3 hari lagi", 7L to "1 minggu lagi").forEach { (days, option) ->
                         OutlinedButton(
                             onClick = {
-                                onReschedule(target.id, option, target.frequencyDays)
+                                onReschedule(target.id, TaskDates.iso(today + days), target.frequencyDays)
                                 rescheduleTarget = null
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
                         ) {
-                            Text("Pindahkan ke: $option")
+                            Text("Pindahkan ke: $option (${TaskDates.shortDate(today + days)})")
                         }
                     }
                 }
@@ -262,7 +323,7 @@ fun CareCalendarScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AddCareTaskDialog(
     plants: List<UserPlant>,
@@ -274,7 +335,9 @@ private fun AddCareTaskDialog(
     var selectedType by remember { mutableStateOf(CareTaskType.WATER) }
     var title by remember { mutableStateOf("Cek kelembapan media & siram pangkal") }
     var reason by remember { mutableStateOf("Pastikan 2 cm lapisan atas media sudah mengering sebelum menyiram.") }
-    var scheduledDate by remember { mutableStateOf("Hari ini") }
+    val today = remember { TaskDates.today() }
+    var dueDay by remember { mutableStateOf(today) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -322,12 +385,24 @@ private fun AddCareTaskDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                com.example.ui.components.LabeledField("Jadwal (mis. Hari ini / Besok)") {
-                    OutlinedTextField(
-                        value = scheduledDate,
-                        onValueChange = { scheduledDate = it },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                Text("Jadwal: ${TaskDates.label(dueDay, today)}" +
+                    (if (dueDay - today in 0L..2L) " (${TaskDates.shortDate(dueDay)})" else ""),
+                    style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0L to "Hari ini", 1L to "Besok", 2L to "Lusa", 3L to "3 hari lagi", 7L to "1 minggu lagi").forEach { (days, label) ->
+                        FilterChip(
+                            selected = dueDay == today + days,
+                            onClick = { dueDay = today + days },
+                            label = { Text(label) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        )
+                    }
+                    FilterChip(
+                        selected = (dueDay - today) !in listOf(0L, 1L, 2L, 3L, 7L),
+                        onClick = { showDatePicker = true },
+                        label = { Text("Pilih tanggal") },
+                        leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     )
                 }
             }
@@ -344,7 +419,7 @@ private fun AddCareTaskDialog(
                             taskType = selectedType.key,
                             title = title.ifBlank { selectedType.labelId },
                             reason = reason,
-                            scheduledDate = scheduledDate.ifBlank { "Hari ini" },
+                            scheduledDate = TaskDates.iso(dueDay),
                             frequencyDays = 3L,
                             completed = false,
                             isDemoData = false
@@ -360,6 +435,37 @@ private fun AddCareTaskDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = dueDay * 86_400_000L,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L >= today
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { dueDay = it / 86_400_000L }
+                    showDatePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Batal") } }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+/** Membuka pengaturan notifikasi aplikasi ini di HP. */
+private fun openNotificationSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    }
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 @Composable

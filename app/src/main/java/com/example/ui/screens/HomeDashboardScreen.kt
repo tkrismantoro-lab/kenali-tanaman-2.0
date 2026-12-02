@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.data.reminders.dueLabel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -475,7 +476,7 @@ fun HomeDashboardScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text("${task.plantName} • ${task.scheduledDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${task.plantName} • ${task.dueLabel()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -640,7 +641,7 @@ private fun HomeCareTaskRow(task: CareTask, onToggle: () -> Unit) {
                     textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None
                 )
                 Text(
-                    text = "${task.plantName} • ${task.scheduledDate}",
+                    text = "${task.plantName} • ${task.dueLabel()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

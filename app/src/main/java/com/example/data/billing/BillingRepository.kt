@@ -1,5 +1,6 @@
 package com.example.data.billing
 
+import com.example.data.reminders.ReminderStore
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -68,6 +69,11 @@ data class CreditPack(
  * ([PremiumStatusSource]), bukan dari HP.
  */
 class BillingRepository private constructor(context: Context) : PurchasesUpdatedListener {
+    private val reminderStore = ReminderStore(context.applicationContext)
+
+    /** Lama masa coba paket yang sedang dibeli (null = tanpa uji coba), untuk pengingat hari ke-5. */
+    @Volatile
+    private var pendingTrialDays: Int? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
@@ -158,6 +164,7 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
     /** Membuka layar pembayaran Google Play untuk [plan]. */
     fun launchPurchase(activity: Activity, plan: PlanOption, userId: String) {
         currentUserId = userId
+        pendingTrialDays = plan.trialDays
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
                 listOf(
@@ -278,6 +285,12 @@ class BillingRepository private constructor(context: Context) : PurchasesUpdated
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 val uid = currentUserId ?: return
+                pendingTrialDays?.let { days ->
+                    purchases.orEmpty()
+                        .firstOrNull { PremiumConfig.PRODUCT_ID in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                        ?.let { reminderStore.recordTrial(it.purchaseTime, days) }
+                }
+                pendingTrialDays = null
                 scope.launch { processPurchases(purchases.orEmpty(), uid, announce = true) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> _messages.tryEmit("Pembelian dibatalkan.")

@@ -1,5 +1,14 @@
 package com.example.ui.navigation
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.data.reminders.PendingNavigation
+import com.example.data.reminders.ReminderNotifier
+import com.example.data.reminders.ReminderStore
+import com.example.data.reminders.TaskDates
+import com.example.data.reminders.dueDay
 import android.app.Application
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
@@ -384,6 +393,38 @@ private fun MainScaffoldWithNav(
                 onBack = { navController.popBackStack() },
             )
         }
+    }
+
+    // --- Pengingat perawatan: salin tugas yang belum selesai ke HP untuk notifikasi pagi hari ---
+    val remindersOn = snapshot.profile?.remindersEnabled ?: true
+    val reminderStore = remember { ReminderStore(appContext) }
+    LaunchedEffect(snapshot.careTasks, remindersOn) {
+        val today = TaskDates.today()
+        reminderStore.saveTasks(
+            snapshot.careTasks.filter { !it.completed }.map { t ->
+                ReminderStore.TaskEntry(t.title, t.plantName, t.dueDay(today))
+            },
+            enabled = remindersOn,
+        )
+    }
+    // Android 13+: minta izin notifikasi sekali, saat pengingat aktif dan sudah ada tugas.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(remindersOn, snapshot.careTasks.isNotEmpty()) {
+        if (remindersOn && snapshot.careTasks.isNotEmpty() && Build.VERSION.SDK_INT >= 33 &&
+            !ReminderNotifier.canNotify(appContext) && !reminderStore.permissionAsked
+        ) {
+            reminderStore.permissionAsked = true
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    // Notifikasi yang ditekan membuka layar tujuannya.
+    val pendingTarget by PendingNavigation.target.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingTarget) {
+        when (pendingTarget) {
+            PendingNavigation.OPEN_CALENDAR -> runCatching { navController.navigate(Routes.CALENDAR) { launchSingleTop = true } }
+            PendingNavigation.OPEN_PREMIUM -> runCatching { navController.navigate("premium") { launchSingleTop = true } }
+        }
+        if (pendingTarget != null) PendingNavigation.consume()
     }
 
     LaunchedEffect(snackbarMessage) {
